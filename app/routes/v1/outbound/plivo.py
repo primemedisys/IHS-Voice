@@ -32,7 +32,7 @@ async def outbound_answer(request: Request, appt: int) -> Response:
             logger.error("❌ [Outbound] Appointment %s not found, hanging up", appt)
             return _xml(adapter.hangup_xml())
 
-        await asyncio.to_thread(appointment_service.set_call_uuid, appt, call_uuid)
+        await asyncio.to_thread(appointment_service.set_call_uuid, appt, call_uuid, authoritative=True)
         # ws_url = _base().replace("https://", "wss://", 1).replace("http://", "ws://", 1) + "/voice/plivo/stream"
         ws_url = (_base().replace("https://", "wss://", 1).replace("http://", "ws://", 1) + f"/voice/plivo/stream?mode=reminder&apptId={appt}")
         status_url = f"{_base()}/voice/plivo/stream-status"
@@ -58,7 +58,11 @@ async def outbound_hangup(request: Request, appt: int) -> dict:
     answered = status == "completed" and duration > 0
     logger.info("📴 [Outbound] Appointment %s ended: status=%s cause=%s duration=%ss answered=%s",
                 appt, status or "-", form.get("HangupCause", "-"), duration, answered)
-    await asyncio.to_thread(appointment_service.finish_attempt, appt, answered)
+    # await asyncio.to_thread(appointment_service.finish_attempt, appt, answered)
+    await asyncio.to_thread(
+        appointment_service.finish_attempt, appt, answered,
+        status, form.get("HangupCause"), duration, form.get("CallUUID"),
+    )
     return {"status": "success"}
 
 

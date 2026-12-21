@@ -12,6 +12,8 @@ class CallState(MessagesState):
     caller_type: str                     # existing / new
     patient_id: int | None
     is_verified: bool
+    approved_phone_match: bool
+    verify_requested: bool
     verify_attempts: int
     given_name: str | None
     given_dob: str | None
@@ -39,6 +41,8 @@ class CallState(MessagesState):
     offer_attempts: int
     slot_attempts: int
     anything_rounds: int
+    anything_unclear: int
+    anything_expect_detail: bool
     silences: int
     slot_date: str | None                # YYYY-MM-DD the caller asked for
     slot_time: str | None                # HH:MM

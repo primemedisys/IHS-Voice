@@ -32,5 +32,7 @@ async def place_call(appointment: dict) -> bool:
         return True
     except Exception:
         logger.exception("❌ [Outbound] Could not place the call for appointment %s", appointment_id)
-        await asyncio.to_thread(appointment_service.finish_attempt, appointment_id, False)
+        # await asyncio.to_thread(appointment_service.finish_attempt, appointment_id, False)
+        await asyncio.to_thread(
+            appointment_service.finish_attempt, appointment_id, False, "failed", "place_call_error", 0)
         return False

@@ -21,7 +21,7 @@ import logging
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, trim_messages  # type: ignore
 
 from app.agent.booking import flow
-from app.agent.booking.extractors import classify_choice, extract_slot, is_no
+from app.agent.booking.extractors import classify_anything_else, classify_choice, extract_slot, is_no
 from app.agent.shared.loader import current_language, pick_reply
 from app.agent.intake.prompts import build_system_prompt
 from app.agent.state import CallState
@@ -30,6 +30,27 @@ logger = logging.getLogger(__name__)
 
 # The phone layer sends this as the "caller message" when the caller stayed silent.
 SILENCE = "[[silence]]"
+
+_ANYTHING_CLARIFY = {
+    "en": ("Sorry, I didn't understand. Could you please say that again?",
+           "Do you have another question? Please say yes or no.",
+           "Sorry, I couldn't understand. Please call the clinic if you need more help. Take care.",
+           "What would you like to ask?"),
+    "hi": ("माफ़ कीजिए, मैं समझ नहीं पाई। कृपया फिर से कहेंगे?",
+           "क्या आपका कोई और सवाल है? कृपया हाँ या नहीं में बताइए।",
+           "माफ़ कीजिए, मैं समझ नहीं पाई। मदद के लिए कृपया क्लिनिक को कॉल करें। अपना ख्याल रखिए।",
+           "आप क्या पूछना चाहेंगे?"),
+    "or": ("କ୍ଷମା କରନ୍ତୁ, ମୁଁ ବୁଝିପାରିଲି ନାହିଁ। ଦୟାକରି ଆଉଥରେ କହିବେ?",
+           "ଆପଣଙ୍କର ଆଉ କିଛି ପ୍ରଶ୍ନ ଅଛି କି? ଦୟାକରି ହଁ କିମ୍ବା ନା କୁହନ୍ତୁ।",
+           "କ୍ଷମା କରନ୍ତୁ, ମୁଁ ବୁଝିପାରିଲି ନାହିଁ। ସାହାଯ୍ୟ ପାଇଁ ଦୟାକରି କ୍ଲିନିକକୁ ଫୋନ୍ କରନ୍ତୁ। ନିଜର ଯତ୍ନ ନିଅନ୍ତୁ।",
+           "ଆପଣ କଣ ପଚାରିବାକୁ ଚାହାଁନ୍ତି?"),
+}
+
+_SLOT_SAVE_FAILED = {
+    "en": "Sorry, I could not save your request. Please contact the clinic directly. Take care.",
+    "hi": "माफ़ कीजिए, मैं आपका अनुरोध सेव नहीं कर पाई। कृपया सीधे क्लिनिक से संपर्क करें। अपना ख्याल रखिए।",
+    "or": "କ୍ଷମା କରନ୍ତୁ, ମୁଁ ଆପଣଙ୍କ ଅନୁରୋଧ ସେଭ୍ କରିପାରିଲି ନାହିଁ। ଦୟାକରି ସିଧାସଳଖ କ୍ଲିନିକ୍ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ। ନିଜର ଯତ୍ନ ନିଅନ୍ତୁ।",
+}
 
 
 # ==================================================
@@ -138,7 +159,9 @@ def booking_flow(state: CallState, config=None):
 
 def _close_flexible(state: CallState, config, text_for_team: str = "flexible") -> dict:
     """Default close: save "flexible" and end with one merged line."""
-    _save_slot(state, config, flow.Slot(flexible=True), text_for_team)
+    if not _save_slot(state, config, flow.Slot(flexible=True), text_for_team):
+        return _out(_SLOT_SAVE_FAILED.get(current_language(), _SLOT_SAVE_FAILED["en"]),
+                    phase=flow.PHASE_DONE, action="end", silences=0)
     return _out(pick_reply("close_team_will_call"), phase=flow.PHASE_DONE, action="end", silences=0)
 
 
@@ -169,7 +192,8 @@ def _on_offer(state: CallState, config, text: str) -> dict:
 
     if choice == "no_booking":
         return _out(
-            pick_reply("no_booking"), phase=flow.PHASE_ANYTHING_ELSE, anything_rounds=0, silences=0
+            pick_reply("no_booking"), phase=flow.PHASE_ANYTHING_ELSE, anything_rounds=0,
+            anything_unclear=0, anything_expect_detail=False, silences=0
         )
 
     if choice == "question":
@@ -253,6 +277,8 @@ def _finalize_slot(state: CallState, config, slot: flow.Slot, lang: str) -> dict
     saved = _save_slot(state, config, slot, "flexible" if flexible else phrase)
     if not saved:
         logger.error("❌ [Booking] slot request could not be saved")
+        return _out(_SLOT_SAVE_FAILED.get(lang, _SLOT_SAVE_FAILED["en"]),
+                    phase=flow.PHASE_DONE, action="end", silences=0)
     reply = (
         pick_reply("slot_saved_flexible")
         if flexible
@@ -260,7 +286,8 @@ def _finalize_slot(state: CallState, config, slot: flow.Slot, lang: str) -> dict
     )
     return _out(
         reply,
-        phase=flow.PHASE_ANYTHING_ELSE, anything_rounds=0, silences=0,
+        phase=flow.PHASE_ANYTHING_ELSE, anything_rounds=0, anything_unclear=0,
+        anything_expect_detail=False, silences=0,
         slot_attempts=0, **_slot_updates(slot),
     )
 
@@ -268,30 +295,37 @@ def _finalize_slot(state: CallState, config, slot: flow.Slot, lang: str) -> dict
 def _on_anything_else(state: CallState, config, text: str) -> dict:
     """The caller answers "anything else?": answer a clinic question, update the saved slot if they
     add one, or say the final goodbye and end the call."""
-    silences = state.get("silences", 0)
     rounds = state.get("anything_rounds", 0)
+    unclear = state.get("anything_unclear", 0)
+    lines = _ANYTHING_CLARIFY.get(current_language(), _ANYTHING_CLARIFY["en"])
 
-    if text == SILENCE:
-        if silences + 1 >= flow.MAX_SILENCES:
-            return _out(pick_reply("goodbye_final"), phase=flow.PHASE_DONE, action="end")
-        return _out(pick_reply("ask_anything_else"), silences=silences + 1)
-
-    if is_no(text):
+    if text != SILENCE and not state.get("anything_expect_detail") and is_no(text):
         return _out(pick_reply("goodbye_final"), phase=flow.PHASE_DONE, action="end")
 
     # The caller adds or corrects the day/time ("6 in the evening"): update the saved request.
-    said = extract_slot(text, use_llm=False)
-    if said.slot.has_day or said.slot.has_time:
+    said = extract_slot(text, use_llm=False) if text != SILENCE else None
+    if said and (said.slot.has_day or said.slot.has_time):
         out = _on_slot({**state, "slot_attempts": 0}, config, text)
         out.setdefault("phase", flow.PHASE_SLOT)
+        out["anything_unclear"] = 0
         return out
+
+    intent = "unclear" if text == SILENCE else classify_anything_else(text)
+    if intent == "unclear":
+        if unclear >= 2:
+            return _out(lines[2], phase=flow.PHASE_DONE, action="end", anything_unclear=0)
+        line = lines[0] if state.get("anything_expect_detail") else lines[unclear]
+        return _out(line, anything_unclear=unclear + 1, silences=0)
+    if intent == "yes":
+        return _out(lines[3], anything_unclear=0, anything_expect_detail=True, silences=0)
 
     answer = answer_question(state)
     rounds += 1
     if rounds >= flow.MAX_ANYTHING_ROUNDS:
         return _out(f"{answer} {pick_reply('goodbye_final')}", phase=flow.PHASE_DONE, action="end")
     return _out(
-        f"{answer} {pick_reply('ask_anything_else')}", anything_rounds=rounds, silences=0
+        f"{answer} {pick_reply('ask_anything_else')}", anything_rounds=rounds,
+        anything_unclear=0, anything_expect_detail=False, silences=0
     )
 
 

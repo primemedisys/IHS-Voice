@@ -7,6 +7,7 @@ from app.database import get_session
 from app.models.callback import Callback
 from app.models.inbound_inquiry import InboundInquiry
 from app.services.inbound.inquiries import upsert_inquiry
+from app.services.shared.callers import set_identity
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +60,13 @@ def save_snapshot(
     if lines:
         info["summary"] = "Caller statements:\n" + "\n".join(lines)
 
+    # info.update(fields)
+    # return upsert_inquiry(call_id, phone, **info)
+    
     info.update(fields)
-    return upsert_inquiry(call_id, phone, **info)
+    saved = upsert_inquiry(call_id, phone, **info)
+    set_identity(phone, info.get("name"), info.get("date_of_birth"))   # keep the person's latest name
+    return saved
 
 
 # ==================================================
@@ -122,6 +128,7 @@ def finish_receptionist_attempt(call_id: str, answered: bool) -> bool:
                 if not pending:
                     db.add(Callback(
                         call_id=call_id,
+                        caller_id=inquiry.caller_id,
                         phone=inquiry.phone,
                         name=inquiry.name,
                         date_of_birth=inquiry.date_of_birth,
@@ -181,6 +188,7 @@ def ensure_pending_callback(call_id: str, urgency: str = "routine") -> bool:
             else:
                 db.add(Callback(
                     call_id=call_id,
+                    caller_id=inquiry.caller_id,
                     phone=inquiry.phone,
                     name=inquiry.name,
                     date_of_birth=inquiry.date_of_birth,

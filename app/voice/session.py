@@ -30,8 +30,12 @@ from app.agent.booking import flow
 from app.agent.booking.nodes import SILENCE, resume_after_failed_transfer
 from app.agent.shared.loader import pick_reply, set_reply_language
 from app.config import settings
+
 from app.services.inbound import call_logs as call_service
 from app.services.inbound import summary as summary_service
+from app.services.inbound import transcript as transcript_service
+from app.services.shared import callers as callers_service
+
 from app.speech.audio_utils import VoiceActivityDetector, ulaw_to_pcm, utterance_to_wav
 from app.speech.factory import synthesize_ulaw, transcribe
 from app.speech.text_utils import requested_language, split_sentences
@@ -85,6 +89,10 @@ class CallSession:
         self.call_id: str | None = None
         self.stream_id: str | None = None
         self.phone = "unknown"
+        self.caller_id: int | None = None            # the person (callers.id) behind this phone number
+        self._msg_seq = 0                            # line counter for call_messages (caller and bot share it)
+        self._outbound_message_tasks: set[asyncio.Task] = set()
+        self._reminder_identity_verified = False
 
         self.vad = VoiceActivityDetector(
             rms_threshold=settings.VAD_RMS_THRESHOLD,
@@ -275,7 +283,11 @@ class CallSession:
         if self.mode == "inbound":
             self._last_inbound_reply = greeting
 
-        await self._speak(greeting)
+        approved_greeting = (
+            self.mode == "inbound"
+            and bool((self._initial_inbound_state or {}).get("approved_phone_match"))
+        )
+        await self._speak(greeting, single_piece=approved_greeting)
 
         if self._first_audio_at:
             logger.info(
@@ -325,13 +337,34 @@ class CallSession:
                 if self.mode == "inbound":
                     self._inbound_caller_turns.append(text)
 
+            if self.mode == "reminder" and not self._reminder_identity_verified and not silence:
+                from app.voice.voicemail import likely_voicemail
+                if likely_voicemail(text):
+                    # Do not speak another line or disclose the appointment to a recording.
+                    self._ending = True
+                    await self._cancel_filler()
+                    try:
+                        from app.services.outbound import appointments as outbound_appointments
+                        saved = await asyncio.to_thread(
+                            outbound_appointments.mark_voicemail, self.appt_id, self.call_id or "")
+                        if not saved:
+                            logger.warning("Voicemail detected but attempt could not be matched")
+                    except Exception:
+                        logger.exception("Could not record voicemail attempt")
+                    await self._hangup()
+                    await self._close_stream()
+                    return
+
             # 2) the agent
             result = await self._run_agent(text, turn_gen)
             if result is None:
                 return
             t_agent = time.perf_counter()
 
-            if self.mode == "inbound" and result.get("action") in ("end", "receptionist"):
+            if (
+                (self.mode == "inbound" and result.get("action") in ("end", "receptionist"))
+                or (self.mode == "reminder" and result.get("action") == "hangup")
+            ):
                 self._ending = True        # this line must be heard in full
 
             # 3) text to speech
@@ -360,7 +393,33 @@ class CallSession:
             logger.info("🗣️ [Caller] %s", text)
         else:
             logger.info("🗣️ [Voice] Caller spoke (%s characters)", len(text))
+        
+        self._log_message("caller", text)
+        
+    def _log_message(self, role: str, text: str) -> None:
+        """Save spoken lines without blocking the call."""
+        if not settings.STORE_TRANSCRIPTS or not self.call_id or not text:
+            return
 
+        if self.mode not in ("inbound", "reminder"):
+            return
+
+        self._msg_seq += 1
+        task = asyncio.create_task(asyncio.to_thread(
+            transcript_service.append_message,
+            self.call_id,
+            self.caller_id,
+            self.phone,
+            role,
+            text,
+            self._msg_seq,
+            self.lang,
+        ))
+
+        if self.mode == "reminder":
+            self._outbound_message_tasks.add(task)
+            task.add_done_callback(self._outbound_message_tasks.discard)
+        
     async def _run_agent(self, text: str, turn_gen: int) -> dict | None:
         """Run the LangGraph for this turn. On failure the caller hears the error line and None is returned."""
         config = {
@@ -388,6 +447,9 @@ class CallSession:
                 graph_input,
                 config,
             )
+
+            if self.mode == "reminder" and result.get("reminder_stage") in ("attend", "prep", "checkin"):
+                self._reminder_identity_verified = True
 
             if self.mode == "inbound":
                 self._initial_inbound_state = None
@@ -439,19 +501,22 @@ class CallSession:
         action = result.get("action")
         if action == "transfer":
             await self._transfer(marker)
-        # elif action == "hangup" and self.mode == "reminder":
-        #     logger.info("👋 [Voice] Reminder saved, hanging up")
-        #     # Let the goodbye finish playing on the phone (≈14 characters a second) before dropping the line.
-        #     await asyncio.sleep(min(6.0, max(2.0, len(reply) / SPEECH_CHARS_PER_SECOND)))
-        #     await self.ws.close()
         elif action == "hangup" and self.mode == "reminder":
-            logger.info("👋 [Voice] Reminder saved, hanging up")
-            # Wait for Plivo to confirm the goodbye finished playing; use the timer only if it never confirms.
+            logger.info("👋 [Voice] Outbound goodbye; ending call")
+            
             played = await self._wait_played(marker) if marker else False
             if not played:
-                await asyncio.sleep(min(6.0, max(2.0, len(reply) / SPEECH_CHARS_PER_SECOND)))
-            await asyncio.sleep(1.0)  # short tail so the last word is not clipped
-            await self.ws.close()
+                await asyncio.sleep(
+                    min(6.0, max(2.0, len(reply) / SPEECH_CHARS_PER_SECOND))
+                )
+            await asyncio.sleep(1.0)
+            try:
+                await self.adapter.hangup_call(self.call_id)
+                logger.info("✅ [Voice] Outbound hangup requested")
+            except Exception:
+                logger.exception("❌ [Voice] Outbound hangup request failed")
+            finally:
+                await self._close_stream()
         elif self.mode == "inbound" and action == "receptionist":
             await self._connect_receptionist(marker)
         elif self.mode == "inbound" and action == "end":
@@ -518,8 +583,11 @@ class CallSession:
             self.phone = "unknown"
             logger.warning("⚠️ [Voice] Caller number missing, treating the caller as new")
 
-        await asyncio.to_thread(call_service.start_call, self.call_id, self.phone)
-        await asyncio.to_thread(save_snapshot, self.call_id, self.phone, {})
+        self.caller_id = await asyncio.to_thread(callers_service.register_call, self.phone)   # find or create the person
+        # await asyncio.to_thread(call_service.start_call, self.call_id, self.phone, self.caller_id)
+        await asyncio.to_thread(call_service.start_call, self.call_id, self.phone, self.caller_id, "inbound")
+        await asyncio.to_thread(save_snapshot, self.call_id, self.phone, {}, caller_id=self.caller_id)
+
         self.turns.put_nowait(None)
         logger.info("✅ [Voice] Stream started for call %s", self.call_id)
 
@@ -537,18 +605,56 @@ class CallSession:
 
         if patient:
             patient_id, name = patient
-            greeting = pick_reply("greeting_existing", self.lang).format(name=name)
-            self._initial_inbound_state = {
-                "caller_type": "existing",
-                "patient_id": patient_id,
-                "is_verified": False,
-                "verify_attempts": 0,
-                "urgency": "routine",
-                "identity_stage": "confirm_name",
-            }
+            approved = await asyncio.to_thread(self._is_approved_caller, patient_id)
+            if approved:
+                greetings = {
+                    "en": "Hello, this is Dr. Pushpak Samal's clinic. I am the AI assistant. How may I help you, {name}?",
+                    "hi": "नमस्ते, यह डॉक्टर पुष्पक सामल का क्लिनिक है। मैं AI सहायक हूँ। {name} जी, मैं आपकी कैसे मदद कर सकती हूँ?",
+                    "or": "ନମସ୍କାର, ଏହା ଡାକ୍ତର ପୁଷ୍ପକ ସାମଲଙ୍କ କ୍ଲିନିକ୍। ମୁଁ AI ସହାୟକ। {name}, ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି?",
+                }
+                greeting = greetings.get(self.lang, greetings["en"]).format(name=name)
+                self._initial_inbound_state = {
+                    "caller_type": "existing",
+                    "patient_id": patient_id,
+                    "patient_name": name,
+                    "approved_phone_match": True,
+                    "is_verified": False,
+                    "identity_status": "phone_match",
+                    "verify_attempts": 0,
+                    "urgency": "routine",
+                }
+            else:
+                greeting = pick_reply("greeting_existing", self.lang).format(name=name)
+                self._initial_inbound_state = {
+                    "caller_type": "existing",
+                    "patient_id": patient_id,
+                    "is_verified": False,
+                    "verify_attempts": 0,
+                    "urgency": "routine",
+                    "identity_stage": "confirm_name",
+                }
         else:
             greeting = pick_reply("greeting", self.lang)
         return greeting
+
+    def _is_approved_caller(self, patient_id: int) -> bool:
+        from sqlalchemy import select
+        from app.database import get_session
+        from app.models.caller import Caller
+        from app.services.shared.patients import normalize_phone
+
+        try:
+            with get_session() as db:
+                return db.scalar(
+                    select(Caller.id).where(
+                        Caller.patient_id == patient_id,
+                        Caller.phone == normalize_phone(self.phone),
+                        Caller.status == "approved",
+                    )
+                ) is not None
+        except Exception:
+            logger.exception("Could not check caller approval")
+            return False
 
     def _find_caller_by_phone(self) -> tuple[int, str] | None:
         """Look the caller up in the patient table. Runs in a worker thread."""
@@ -623,7 +729,7 @@ class CallSession:
                 self.phone,
                 self._current_inbound_state(),
                 caller_turns=list(self._inbound_caller_turns),
-                outcome="needs_followup",
+                    outcome="needs_followup",
             )
         except Exception:
             logger.exception("❌ [Voice] Could not save the closing snapshot")
@@ -637,7 +743,7 @@ class CallSession:
             await self._hangup()
 
     async def _hangup(self) -> None:
-        """End the call. If the provider call fails, closing the stream still ends it."""
+        """Request hangup; on failure close the stream so Plivo can run its fallback XML."""
         self._transferred = True
         if self.adapter.name == "plivo" and self.call_id:
             try:
@@ -732,6 +838,8 @@ class CallSession:
             values = {}
         self._last_inbound_state = values
         self._resumed = True
+        self.caller_id = await asyncio.to_thread(callers_service.find_caller_id, self.phone)   # same person, no new call counted
+        self._msg_seq = await asyncio.to_thread(transcript_service.max_seq, self.call_id)       # continue the line numbers
         self._inbound_caller_turns = [
             m.content for m in values.get("messages", [])
             if getattr(m, "type", "") == "human" and isinstance(m.content, str) and m.content != SILENCE
@@ -762,10 +870,26 @@ class CallSession:
         if brief.get("language") in SUPPORTED_LANGS:
             self.lang = brief["language"]
             self._lang_set = True          # appointment language is the baseline; a switch needs two turns
-        logger.info("📞 [Voice] Reminder call for %s (appointment %s)", self.appt_name, self.appt_id)
-        self.turns.put_nowait(None)                      # greet first, don't wait on the network
-        asyncio.create_task(self._start_recording())     # Plivo API call, off the greeting path
-        asyncio.create_task(asyncio.to_thread(call_service.start_call, self.call_id, self.phone))
+        logger.info("📞 [Voice] Reminder call started (appointment %s)", self.appt_id)
+        
+        self.caller_id = await asyncio.to_thread(
+            callers_service.register_outbound_call,
+            self.phone,
+            brief.get("patient_id"),
+            brief.get("name"),
+        )
+        await asyncio.to_thread(
+            call_service.start_call,
+            self.call_id,
+            self.phone,
+            self.caller_id,
+            "outbound",
+            self.appt_id,
+        )
+
+        self.turns.put_nowait(None)
+        
+        # asyncio.create_task(asyncio.to_thread(call_service.start_call, self.call_id, self.phone))
         logger.info("✅ [Voice] Stream started for call %s", self.call_id)
         return
 
@@ -789,12 +913,15 @@ class CallSession:
     # SPEAKING
     # ==================================================
 
-    async def _speak(self, text: str, generation: int | None = None) -> str | None:
+    async def _speak(
+        self, text: str, generation: int | None = None, *, single_piece: bool = False
+    ) -> str | None:
         """Make speech for `text` (pieces in parallel, played in order). Returns a marker name, or None if nothing played.
         If the caller interrupted since `generation`, nothing is played."""
         generation = self._generation if generation is None else generation
         sent = False
-        tasks = [asyncio.create_task(synthesize_ulaw(piece)) for piece in split_sentences(text)]
+        pieces = [text] if single_piece else split_sentences(text)
+        tasks = [asyncio.create_task(synthesize_ulaw(piece)) for piece in pieces]
         try:
             for task in tasks:
                 if generation != self._generation:
@@ -809,21 +936,25 @@ class CallSession:
                 if not self._audio_started:
                     self._audio_started = True
                     self._first_audio_at = time.perf_counter()
-                await self._send_audio(ulaw)
+                await self._send_audio(ulaw, generation)
                 self.speaking = True
                 sent = True
         finally:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-
+        
         if not sent:
             return None
+        self._log_message("bot", text)  # only lines the caller actually heard
         return await self._send_marker("reply")
 
-    async def _send_audio(self, ulaw: bytes) -> None:
-        """Send audio to the caller in 400 ms chunks."""
+    async def _send_audio(self, ulaw: bytes, generation: int | None = None) -> None:
+        """Send audio to the caller in 400 ms chunks. If the caller interrupted since `generation`,
+        stop immediately so the cleared audio does not resume mid-sentence."""
         for i in range(0, len(ulaw), PLAY_CHUNK_BYTES):
+            if generation is not None and generation != self._generation:
+                return
             await self._send(self.adapter.audio_message(self.stream_id, ulaw[i:i + PLAY_CHUNK_BYTES]))
 
     async def _wait_played(self, name: str, timeout: float = PLAYBACK_WAIT_TIMEOUT_S) -> bool:
@@ -866,8 +997,24 @@ class CallSession:
         """Call ended: write the summary and alert the doctor if the call needs attention."""
         if not self.call_id:
             return
+        
         if self.mode == "reminder":
-            logger.info("📴 [Voice] Reminder call ended (appointment %s)", self.appt_id)
+            if self._outbound_message_tasks:
+                await asyncio.gather(
+                    *list(self._outbound_message_tasks),
+                    return_exceptions=True,
+                )
+            try:
+                from app.services.outbound.summary import finish_outbound_call
+
+                await asyncio.to_thread(finish_outbound_call, self.call_id)
+            except Exception:
+                logger.exception("❌ [Voice] Could not save outbound summary")
+
+            logger.info(
+                "📴 [Voice] Reminder call ended (appointment %s)",
+                self.appt_id,
+            )
             return
         try:
             await asyncio.to_thread(summary_service.finish_call, self.graph, self.call_id, self._resumed)

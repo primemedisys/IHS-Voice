@@ -29,9 +29,8 @@ class Settings(BaseSettings):
     DATABASE_URL: str = ""
     
     # ── Public URL (your ngrok / server HTTPS URL, used by the phone provider) ──
-    PUBLIC_BASE_URL: str = "https://5735-49-37-113-147.ngrok-free.app"
+    PUBLIC_BASE_URL: str = ""
     
-
     # ── Telephony: active provider ("plivo" is the only one built so far) ──
     TELEPHONY_PROVIDER: str = "plivo"
     
@@ -43,8 +42,8 @@ class Settings(BaseSettings):
 
     # ── Plivo Outbound reminder calls ───────────────────────────────────
     OUTBOUND_ENABLED: bool = True           # master switch for the scheduler
-    OUTBOUND_START_HOUR: int = 10           # calling window, IST
-    OUTBOUND_END_HOUR: int = 19
+    OUTBOUND_START_HOUR: int = 0            # calling window, IST (all day by default)
+    OUTBOUND_END_HOUR: int = 24
     OUTBOUND_MAX_PER_RUN: int = 5           # calls per scheduler pass
     OUTBOUND_MAX_CONCURRENT: int = 2        # calls live at the same time
     OUTBOUND_MAX_ATTEMPTS: int = 3          # tries before 'no_answer'
@@ -86,6 +85,7 @@ class Settings(BaseSettings):
     SARVAM_STT_MODE: str = "codemix"        # transcribe | codemix (keeps English words in English)
     SARVAM_STT_LANGUAGE: str = "unknown"    # unknown = auto-detect, or od-IN / hi-IN / en-IN
     SARVAM_TTS_MODEL: str = "bulbul:v3"
+    # SARVAM_TTS_SPEAKER: str = "pooja"        # exact, case-sensitive; compare with test_sarvam.py
     SARVAM_TTS_SPEAKER: str = "ritu"        # exact, case-sensitive; compare with test_sarvam.py
     SARVAM_TTS_PACE: float = 1.0            # 0.5 to 2.0
     SARVAM_TTS_TEMPERATURE: float = 0.6     # higher = more expressive
@@ -102,8 +102,11 @@ class Settings(BaseSettings):
     VAD_MIN_SPEECH_MS: int = 300            # shorter sounds are ignored as noise
     VAD_MAX_UTTERANCE_S: int = 25           # Bodhan STT accepts max 30 s per request
     BARGE_IN_MS: int = 400                  # caller speech needed to interrupt the bot           # silence that means "caller finished" (was 800)
+    
+    # ── Logs & Transcripts ─────────────────────────────────────
     LOG_TRANSCRIPTS: bool = True            # True prints what the caller and the bot say (testing only)
-        
+    STORE_TRANSCRIPTS: bool = True          # True saves every spoken line of an inbound call in call_messages
+          
     # ── Latency ───────────────────────────────────────────────────
     FILLER_ENABLED: bool = True             # short acknowledgement while a slow reply is prepared
     FILLER_AFTER_MS: int = 2500             # wait this long before acknowledging
@@ -122,6 +125,10 @@ class Settings(BaseSettings):
     BACKUP_PHONE: str = ""                  # backup contact if the doctor does not answer (receptionist)
     TRANSFER_RING_SECONDS: int = 25
 
+    # ── Bot config (doctor's answers, editable live) ──────────────
+    BOT_CONFIG_SOURCE: str = "db"           # db = read the bot_config table | file = read data/*.json (emergency rollback)
+    BOT_CONFIG_TTL_SECONDS: int = 30        # how long one process may keep a copy before re-reading
+    
     # ── Inbound calls ─────────────────────────────────────────────
     INBOUND_RECORDING: bool = True          # start a Plivo recording on inbound calls
     INBOUND_SILENCE_REASK_S: float = 7.0    # caller silent this long (and not speaking) after a booking question -> re-ask once

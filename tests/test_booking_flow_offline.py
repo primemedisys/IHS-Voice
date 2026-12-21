@@ -76,6 +76,7 @@ def test_is_no():
     assert ex.is_no("नहीं बस")
     assert ex.is_no("that's all")
     assert not ex.is_no("no but what are your timings?")
+    assert not ex.is_no("no but my pain is worse")
     assert not ex.is_no("what is the fee")
 
 
@@ -139,6 +140,15 @@ def test_slot_happy_path():
     assert SAVED and SAVED[0][1].startswith("Tuesday")
 
 
+def test_failed_callback_save_does_not_promise_confirmation():
+    from unittest.mock import patch
+    with patch.object(bn, "_save_slot", return_value=False):
+        out = turn(flow.PHASE_SLOT, "tomorrow at 5 pm")
+        assert out["action"] == "end"
+        assert "could not save" in say(out).lower()
+        assert "will call" not in say(out).lower()
+
+
 def test_slot_day_then_time():
     out = turn(flow.PHASE_SLOT, "tomorrow")
     assert "what time" in say(out).lower() and out["slot_date"] == "2026-11-24"
@@ -174,8 +184,38 @@ def test_silence():
     assert out["silences"] == 1 and out.get("action") is None
     out = turn(flow.PHASE_OFFER, bn.SILENCE, silences=1)
     assert out["action"] == "end"
-    out = turn(flow.PHASE_ANYTHING_ELSE, bn.SILENCE, silences=1)
+    out = turn(flow.PHASE_ANYTHING_ELSE, bn.SILENCE)
+    assert out["anything_unclear"] == 1 and out.get("action") is None
+    out = turn(flow.PHASE_ANYTHING_ELSE, bn.SILENCE, anything_unclear=1)
+    assert out["anything_unclear"] == 2 and "yes or no" in say(out)
+    out = turn(flow.PHASE_ANYTHING_ELSE, bn.SILENCE, anything_unclear=2)
     assert out["action"] == "end" and "Take care" in say(out)
+
+
+def test_anything_else_unclear_and_yes():
+    out = turn(flow.PHASE_ANYTHING_ELSE, "hmm")
+    assert out["anything_unclear"] == 1 and "say that again" in say(out)
+    out = turn(flow.PHASE_ANYTHING_ELSE, "yes")
+    assert out["anything_expect_detail"] and "ask" in say(out)
+    out = turn(flow.PHASE_ANYTHING_ELSE, bn.SILENCE,
+               anything_expect_detail=True, anything_unclear=1)
+    assert "yes or no" not in say(out) and out["anything_unclear"] == 2
+
+
+def test_unrecognized_followup_never_becomes_an_answer_on_classifier_failure():
+    from unittest.mock import patch
+    with patch.object(bn, "classify_anything_else", return_value="unclear"), \
+         patch.object(bn, "answer_question") as answer:
+        out = turn(flow.PHASE_ANYTHING_ELSE, "unintelligible words")
+    assert out["anything_unclear"] == 1
+    answer.assert_not_called()
+
+
+def test_followup_question_resets_clarification():
+    from unittest.mock import patch
+    with patch.object(bn, "classify_anything_else", return_value="question"):
+        out = turn(flow.PHASE_ANYTHING_ELSE, "where is the clinic?", anything_unclear=1)
+    assert out["anything_unclear"] == 0 and out["anything_rounds"] == 1
 
 
 def test_anything_else_limit():
@@ -193,7 +233,7 @@ def test_hindi_odia_lines():
 
 def test_clinic_question_in_slot_phase():
     out = turn(flow.PHASE_SLOT, "Clinic କେତେଟାରୁ କେତେଟା ଖୋଲିବ?")
-    assert "Bhubaneswar" in say(out) and "Which day" in say(out)
+    assert "Bhubaneswar" in say(out) and "team call you" in say(out)
     assert out.get("slot_attempts") is None and "phase" not in out
 
 
@@ -244,6 +284,48 @@ def test_odia_marathi_no_words():
     assert ex.is_no("ନାଇଁ ନାଇଁ ବସ ସେତିକି।")
     assert ex.is_no("नाही नाही नाही")
     assert ex.classify_choice("ନାଇଁ") == "no_booking"
+
+
+def test_spoken_minutes():
+    now = datetime(2026, 12, 10, 16, 0, tzinfo=flow.IST)          # Thursday
+    r = ex.extract_slot("କାଲି ସନ୍ଧ୍ୟାବେଳ ଛଅଟା ତିରିଶରେ", now, use_llm=False)
+    assert r.slot.day == date(2026, 12, 11) and r.slot.hhmm == "18:30", r.slot
+    r = ex.extract_slot("tomorrow six thirty", now, use_llm=False)
+    assert r.slot.hhmm == "18:30", r.slot
+    r = ex.extract_slot("कल साढ़े छह बजे", now, use_llm=False)
+    assert r.slot.hhmm == "18:30", r.slot
+    r = ex.extract_slot("tomorrow at half past six", now, use_llm=False)
+    assert r.slot.hhmm == "18:30", r.slot
+    r = ex.extract_slot("tomorrow quarter to six", now, use_llm=False)
+    assert r.slot.hhmm == "17:45", r.slot
+
+
+def test_short_fragment_not_confirmed():
+    now = datetime(2026, 12, 10, 16, 0, tzinfo=flow.IST)
+    calls = []
+    ex._llm_slot = lambda text, today: calls.append(text) or ex.SlotRead(day=None, refused=True)
+    try:
+        r = ex.extract_slot("ମତେ", now)
+        assert not r.slot.has_day and not r.slot.has_time and not r.refused, r
+        assert calls == [], calls
+    finally:
+        ex._llm_slot = lambda text, today: None
+
+
+def test_relative_duration():
+    now = datetime(2026, 12, 10, 16, 0, tzinfo=flow.IST)          # Thursday 4 PM
+    r = ex.extract_slot("after 2 hours", now, use_llm=False)
+    assert r.slot.day == date(2026, 12, 10) and r.slot.hhmm == "18:00", r.slot
+    r = ex.extract_slot("in 3 hours", now, use_llm=False)
+    assert r.slot.hhmm == "19:00", r.slot
+    r = ex.extract_slot("2 hours later", now, use_llm=False)
+    assert r.slot.hhmm == "18:00", r.slot
+    r = ex.extract_slot("2 घंटे बाद", now, use_llm=False)
+    assert r.slot.hhmm == "18:00", r.slot
+    r = ex.extract_slot("2 ଘଣ୍ଟା ପରେ", now, use_llm=False)
+    assert r.slot.hhmm == "18:00", r.slot
+    r = ex.extract_slot("after half an hour", now, use_llm=False)
+    assert r.slot.hhmm == "16:30", r.slot
 
 
 if __name__ == "__main__":

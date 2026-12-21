@@ -37,7 +37,7 @@ RANK = { "routine": 0, "urgent": 1, "emergency": 2 }
 
 def _last_user_text(state: CallState) -> str:
     """Return the caller's latest message text."""
-    for m in reversed(state["messages"]):
+    for m in reversed(state.get("messages") or []):
         if isinstance(m, HumanMessage):
             return m.content
     return ""

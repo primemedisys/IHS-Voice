@@ -77,7 +77,8 @@ class PlivoAdapter(TelephonyAdapter):
             f'statusCallbackUrl={quoteattr(status_url)} statusCallbackMethod="POST" '
             f"extraHeaders={quoteattr(header_str)}"
         )
-        return _wrap(f"<Stream {attrs}>{escape(ws_url)}</Stream>"'<Wait length="30"/>')
+        # Keep the transfer grace period, then explicitly end the call if no transfer took over.
+        return _wrap(f"<Stream {attrs}>{escape(ws_url)}</Stream>"'<Wait length="30"/><Hangup/>')
 
     def dial_xml(self, number: str, action_url: str, timeout: int) -> str:
         """Ring `number`. The clinic's Plivo number is shown as caller ID."""

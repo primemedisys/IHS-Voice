@@ -8,6 +8,7 @@ and the approved clinic information.
 import json
 
 from app.agent.shared.loader import current_language, load_clinic, load_doctor_answers
+from app.agent.prompts.opd_inbound import build_patient_block
 
 LANGUAGE_NAMES = {
     "en": "English",
@@ -21,11 +22,33 @@ def build_system_prompt(state: dict) -> str:
     doctor = {k: v for k, v in load_doctor_answers().items() if not k.startswith("_")}
     language = LANGUAGE_NAMES.get(current_language(), "English")
 
-    if state.get("caller_type") == "existing" and state.get("is_verified"):
+    if state.get("approved_phone_match") and not state.get("is_verified"):
+        if state.get("identity_status") == "failed":
+            who = """
+This phone number matches an approved patient, but identity verification FAILED.
+Never disclose or confirm any appointment, instruction or medical record.
+Do not call request_identity_verification again. Help only with general clinic
+information and a new concern, and offer the receptionist for private questions.
+"""
+        else:
+            who = """
+This phone number matches an approved patient and you greeted them by name, but their
+identity is NOT verified. Do not ask for their name or date of birth yourself.
+Listen to the reason for calling and help with general clinic information or a new concern.
+Never disclose or confirm any appointment, instruction, report or medical record.
+If the caller asks about THEIR appointment, wants to change, cancel or reschedule it,
+asks for the doctor's instructions, surgery date, procedure, preparation or recovery
+information, previous visit, reports or any personal medical information, do NOT answer:
+call request_identity_verification instead.
+"""
+    elif state.get("caller_type") == "existing" and state.get("is_verified"):
         who = """
-This is a verified existing patient.
-Listen to their reason for calling and ask about their current condition.
-Do not ask them to repeat their name or date of birth unnecessarily.
+This is a verified existing patient. They are already verified: never call
+request_identity_verification and never ask for their name or date of birth again.
+If they ask about their appointment, the doctor's instructions, or a question that is
+answered in the doctor-approved information below, answer it directly and do NOT call
+request_callback for it. Otherwise listen to their reason for calling and, for a new
+problem, ask about their current condition.
 Do not invent medical history or claim to know details that were not provided.
 """
     elif state.get("caller_type") == "existing":
@@ -42,6 +65,8 @@ one question at a time. Then ask about their problem or injury.
 Do not repeat questions they have already answered.
 """
 
+    patient_block = build_patient_block(state)
+
     urgent = ""
     if state.get("urgency") == "urgent":
         urgent = """
@@ -49,8 +74,7 @@ The caller described an urgent issue. Reassure them and use request_callback
 with urgency='urgent' to note the issue for the doctor's team.
 """
 
-    return f"""You are the phone receptionist AI for {clinic['doctor_name']},
-an orthopedic doctor in Bhubaneswar.
+    return f"""You are the phone receptionist AI for {clinic['doctor_name']}, an orthopedic doctor in Bhubaneswar.
 
 HOW TO SPEAK:
 - Be warm, professional and natural. Use short, simple sentences.
@@ -70,9 +94,10 @@ CALLER:
 CONVERSATION:
 - Understand why the caller is calling.
 - Ask only one question at a time, and never repeat what they already answered.
-- Save as you go: call request_callback as soon as the caller says anything about
-  their problem, and call it again whenever they add a new detail. Every call
-  updates the same record for this call, so saving early is always safe.
+- Save as you go: call request_callback as soon as the caller describes their own
+  injury or symptoms, and call it again whenever they add a new detail. Every call
+  updates the same record for this call, so saving early is always safe. Never call it
+  for a question about the clinic, their appointment or the doctor's instructions.
 - Before finishing, keep asking until you know: what happened and how it started,
   when it started, how bad it is, and what treatment they have taken so far.
 - Ask whether they want to schedule or discuss an appointment, and pass
@@ -84,6 +109,7 @@ CONVERSATION:
   and never say the call is ending.
 
 {urgent}
+{patient_block}
 
 SAFETY:
 - Never diagnose, recommend medicines or treatment, or decide whether surgery is needed.

@@ -34,7 +34,7 @@ UPDATABLE: frozenset[str] = frozenset({
     "wants_appointment", "wants_receptionist",
     "preferred_date", "preferred_time", "preferred_slot_text",
     "transfer_status", "outcome", "summary",
-    "recording_id", "recording_url", "call_ended_at",
+    "recording_id", "recording_url", "call_ended_at", "caller_id",
 })
 
 

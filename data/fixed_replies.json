@@ -46,13 +46,10 @@
   },
   "greeting": {
     "en": [
-      "Hello, thanks for calling Dr. Pushpak Samal's clinic. I'm the clinic's AI assistant, and this call may be recorded to help the doctor. How can I help you today?",
-      "Hi there, you've reached Dr. Pushpak Samal's clinic. I'm the AI assistant, and the call may be recorded so the doctor can follow up. What can I do for you?",
-      "Good day, this is Dr. Pushpak Samal's clinic. I'm an AI assistant, and this call may be recorded to help the doctor. How can I help?"
+      "Hello, welcome to Dr. Pushpak Samal's clinic. I'm your AI assistant. How may I help you today? You may also speak in English or Hindi."
     ],
     "or": [
-      "ନମସ୍କାର, ଡାକ୍ତର ପୁଷ୍ପକ ସାମଲଙ୍କ କ୍ଲିନିକକୁ ସ୍ୱାଗତ। ମୁଁ କ୍ଲିନିକର AI ସହାୟକ, ଏବଂ ଡାକ୍ତରଙ୍କୁ ସାହାଯ୍ୟ କରିବା ପାଇଁ ଏହି କଲ୍ ରେକର୍ଡ ହୋଇପାରେ। ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି? You can also speak in English or Hindi.",
-      "ନମସ୍କାର, ଏହା ଡାକ୍ତର ପୁଷ୍ପକ ସାମଲଙ୍କ କ୍ଲିନିକ୍। ମୁଁ ଏକ AI ସହାୟକ, ଆଉ ଏହି କଲ୍ ରେକର୍ଡ ହୋଇପାରେ। ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି? You can also speak in English or Hindi."
+      "ନମସ୍କାର, ଡାକ୍ତର ପୁଷ୍ପକ ସାମଲଙ୍କ କ୍ଲିନିକକୁ ସ୍ୱାଗତ। ମୁଁ ଆପଣଙ୍କ AI ସହାୟକ। ଆଜି ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି? You may also speak in English or Hindi."
     ],
     "hi": [
       "नमस्ते, डॉक्टर पुष्पक सामल के क्लिनिक में आपका स्वागत है। मैं क्लिनिक की AI सहायक हूँ, और डॉक्टर की मदद के लिए यह कॉल रिकॉर्ड हो सकती है। मैं आपकी कैसे मदद कर सकती हूँ? You can also speak in English or Odia.",
@@ -300,24 +297,24 @@
     "or": "କ୍ଷମା କରନ୍ତୁ, ଡାକ୍ତରଙ୍କ ସହାୟିକା ଏବେ ଉପଲବ୍ଧ ନାହାନ୍ତି। ଆପଣ କେଉଁ ଦିନ ଓ କେତେ ବେଳେ ଆପଏଣ୍ଟମେଣ୍ଟ ନେବାକୁ ଚାହାଁନ୍ତି?"
   },
   "ask_slot": {
-    "en": "Which day and what time would you like to book?",
-    "hi": "आप किस दिन और किस समय अपॉइंटमेंट लेना चाहेंगे?",
-    "or": "ଆପଣ କେଉଁ ଦିନ ଓ କେତେ ବେଳେ ଆପଏଣ୍ଟମେଣ୍ଟ ନେବାକୁ ଚାହାଁନ୍ତି?"
+    "en": "Okay. When should our team call you to fix the appointment?",
+    "hi": "ठीक है। हमारी टीम आपको अपॉइंटमेंट तय करने के लिए कब कॉल करे?",
+    "or": "ଠିକ୍ ଅଛି। ଆପଣଙ୍କ ଆପଏଣ୍ଟମେଣ୍ଟ ଠିକ୍ କରିବା ପାଇଁ ଆମ ଟିମ୍ ଆପଣଙ୍କୁ କେବେ ଫୋନ୍ କରିବ?"
   },
   "ask_slot_again": {
-    "en": "Sorry, I did not catch that. Which day and what time suits you?",
-    "hi": "माफ़ कीजिए, मैं समझ नहीं पाई। आपके लिए कौन सा दिन और समय ठीक रहेगा?",
-    "or": "କ୍ଷମା କରନ୍ତୁ, ମୁଁ ବୁଝିପାରିଲି ନାହିଁ। ଆପଣଙ୍କ ପାଇଁ କେଉଁ ଦିନ ଓ ସମୟ ଠିକ୍ ହେବ?"
+    "en": "Sorry, I did not catch that. When should our team call you?",
+    "hi": "माफ़ कीजिए, मैं समझ नहीं पाई। हमारी टीम आपको कब कॉल करे?",
+    "or": "କ୍ଷମା କରନ୍ତୁ, ମୁଁ ବୁଝିପାରିଲି ନାହିଁ। ଆମ ଟିମ୍ ଆପଣଙ୍କୁ କେବେ ଫୋନ୍ କରିବ?"
   },
   "ask_slot_day": {
-    "en": "Which day would suit you?",
-    "hi": "आपके लिए कौन सा दिन ठीक रहेगा?",
-    "or": "ଆପଣଙ୍କ ପାଇଁ କେଉଁ ଦିନ ଠିକ୍ ହେବ?"
+    "en": "Which day should our team call you?",
+    "hi": "हमारी टीम आपको किस दिन कॉल करे?",
+    "or": "ଆମ ଟିମ୍ ଆପଣଙ୍କୁ କେଉଁ ଦିନ ଫୋନ୍ କରିବ?"
   },
   "ask_slot_time": {
-    "en": "And what time would suit you?",
-    "hi": "और कौन सा समय ठीक रहेगा?",
-    "or": "ଆଉ କେଉଁ ସମୟ ଠିକ୍ ହେବ?"
+    "en": "And what time should our team call you?",
+    "hi": "और हमारी टीम आपको किस समय कॉल करे?",
+    "or": "ଆଉ କେତେ ବେଳେ ଆମ ଟିମ୍ ଆପଣଙ୍କୁ ଫୋନ୍ କରିବ?"
   },
   "slot_closed_day": {
     "en": "The clinic is closed on Sundays. Which other day would suit you?",

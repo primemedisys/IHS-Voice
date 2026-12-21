@@ -26,6 +26,7 @@ class InboundInquiry(Base):
     call_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     phone: Mapped[str] = mapped_column(String(20), index=True)          # caller number, E.164
     patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id"), nullable=True)
+    caller_id: Mapped[int | None] = mapped_column(ForeignKey("callers.id"), nullable=True, index=True)   # the person
 
     patient_type: Mapped[str | None] = mapped_column(String(20), nullable=True)     # existing / new
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)

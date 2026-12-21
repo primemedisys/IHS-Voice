@@ -33,6 +33,33 @@ def find_by_phone(db: Session, phone: str) -> Patient | None:
     return db.scalar(select(Patient).where(Patient.phone_number == phone))
 
 
+def ensure_patient(db: Session, *, phone: str, name: str, date_of_birth: date | None = None,
+                   language: str | None = None, stage: str = "opd",
+                   user: str | None = None) -> tuple[Patient, bool]:
+    """Return (patient, created). Creates the patient for a new phone so reminders are callable.
+    An existing patient keeps their identity; a missing date of birth is filled when one is supplied."""
+    patient = db.scalar(select(Patient).where(Patient.phone_number == phone))
+    if patient:
+        if date_of_birth and patient.date_of_birth is None:
+            patient.date_of_birth = date_of_birth
+        if language and not patient.preferred_language:
+            patient.preferred_language = language
+        return patient, False
+
+    patient = Patient(
+        full_name=(name.strip() or "Unknown"),
+        phone_number=phone,
+        date_of_birth=date_of_birth,
+        preferred_language=language,
+        care_stage=stage,
+        call_opted_out=False,
+        updated_by=user,
+    )
+    db.add(patient)
+    db.flush()
+    return patient, True
+
+
 def _norm(name: str) -> str:
     """Lowercase a name and collapse extra spaces so comparisons are fair."""
     return " ".join(name.lower().split())

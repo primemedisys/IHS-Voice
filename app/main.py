@@ -44,6 +44,10 @@ from app.database import (
 from app import models as _models  # noqa: F401  (registers all tables so create_all can see them)
 
 from app.routes.v1 import appointments, chat, staff
+from app.routes.v1 import care_episodes, campaigns, clinic
+from app.routes.v1.inbound import calls as inbound_calls
+from app.routes.v1.inbound import inquiries as inbound_inquiries
+from app.routes.v1.outbound import calls as outbound_calls
 from app.routes.v1.inbound import plivo as inbound_plivo
 from app.routes.v1.inbound import twilio as inbound_twilio
 from app.routes.v1.outbound import plivo as outbound_plivo
@@ -154,6 +158,12 @@ app.include_router(inbound_twilio.router)
 app.include_router(outbound_plivo.router)
 app.include_router(appointments.router)
 app.include_router(staff.router)
+app.include_router(clinic.router)
+app.include_router(care_episodes.router)
+app.include_router(campaigns.router)
+app.include_router(inbound_calls.router)
+app.include_router(inbound_inquiries.router)
+app.include_router(outbound_calls.router)
 
 # Staff dashboard (static page at /dashboard/; its data calls need the admin key)
 _dashboard_dir = Path(__file__).resolve().parent.parent / "dashboard"

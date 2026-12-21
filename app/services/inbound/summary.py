@@ -8,13 +8,14 @@ so the doctor still hears about urgent calls.
 
 import logging
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage # type: ignore
 from sqlalchemy import select
 
 from app.agent.llm import get_llm
 from app.database import get_session
 from app.models.call_summary import CallSummary
 from app.services.inbound import call_logs as call_service
+from app.services.inbound import transcript as transcript_service
 from app.services.shared.notifications import notify_doctor
 
 logger = logging.getLogger(__name__)
@@ -86,4 +87,9 @@ def finish_call(graph, call_id: str, refresh: bool = False) -> str | None:
         level = urgency if urgency in ("emergency", "urgent") else "info"
         notify_doctor(f"Call from {phone} ({caller_type} patient)\n{summary}", level=level)
 
+    try:
+        transcript_service.translate_call(call_id)
+    except Exception:
+        logger.exception("❌ [Summary] Translation failed for call %s", call_id)
+        
     return summary
