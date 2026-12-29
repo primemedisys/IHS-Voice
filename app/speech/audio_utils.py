@@ -95,6 +95,7 @@ class VoiceActivityDetector:
         self.end_silence_ms = end_silence_ms
         self.min_speech_ms = min_speech_ms
         self.max_utterance_ms = max_utterance_ms
+        self.last_end_silence_ms = 0
         self._preroll: deque[bytes] = deque(maxlen=max(1, preroll_ms // 20))  # keeps the first syllable
         self.reset()
 
@@ -106,7 +107,7 @@ class VoiceActivityDetector:
         self._buffer = bytearray()
         self._preroll.clear()
 
-    def feed(self, frame: bytes) -> bytes | None:
+    def feed(self, frame: bytes, *, min_speech_ms: int | None = None) -> bytes | None:
         """Add one PCM frame. Returns the finished utterance (PCM 8 kHz) or None."""
         ms = len(frame) // BYTES_PER_MS
         voiced = audioop.rms(frame, 2) >= self.rms_threshold
@@ -131,7 +132,9 @@ class VoiceActivityDetector:
         too_long = len(self._buffer) // BYTES_PER_MS >= self.max_utterance_ms
         if self._silence_ms >= self.end_silence_ms or too_long:
             utterance = bytes(self._buffer)
-            long_enough = self.speech_ms >= self.min_speech_ms
+            minimum = self.min_speech_ms if min_speech_ms is None else min_speech_ms
+            long_enough = self.speech_ms >= minimum
+            self.last_end_silence_ms = self._silence_ms
             self.reset()
             return utterance if long_enough else None  # tiny sounds (clicks, coughs) are dropped
         return None

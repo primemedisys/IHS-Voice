@@ -94,13 +94,25 @@ def find_caller_id(phone: str) -> int | None:
         return None
 
 
-def set_identity(phone: str, name: str | None = None, date_of_birth: str | None = None) -> None:
-    """Remember the latest confirmed name / date of birth. A blank value never erases what we know."""
+def set_identity(phone: str, name: str | None = None, date_of_birth: str | None = None,
+                 age: int | None = None, age_recorded_on: str | None = None,
+                 location: str | None = None) -> None:
+    """Remember the latest confirmed name / age / date of birth. A blank value never erases what we know."""
     values = {}
     if name and name.strip():
         values["name"] = name.strip()
+    if location and location.strip():
+        values["location"] = location.strip()[:200]
     if date_of_birth and str(date_of_birth).strip():
         values["date_of_birth"] = str(date_of_birth).strip()
+    if age is not None:
+        values["age"] = int(age)
+        if age_recorded_on:
+            try:
+                from datetime import date
+                values["age_recorded_on"] = date.fromisoformat(str(age_recorded_on))
+            except ValueError:
+                pass
     if not values or not _usable(phone):
         return
     try:

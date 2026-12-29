@@ -147,10 +147,24 @@ def preop_assistant(state, config: RunnableConfig, appointment: dict):
         when = appointment["appointment_at"]
         if when <= datetime.now(timezone.utc):
             return finish(lines["missing"])                                           # never remind about a past date
-        surgery = appointment.get("surgery") or {}
-        day = surgery.get("planned_date")
-        shown = (datetime(day.year, day.month, day.day, 12, 0, tzinfo=when.tzinfo) if day else when)
-        return stay("prep", lines["intro_prep"].format(date=spoken_date(shown, language)))
+        if g._expected_age(appointment) is None:
+            g._staff_followup(config, state, appointment,
+                              "Pre-op reminder call: the patient's age or date of birth is missing, so "
+                              "identity could not be verified. Please update the patient record.")
+            return finish(lines["verify_failed"])
+        return {"messages": [AIMessage(lines["age_ask"])], "reminder_stage": "age",
+                "verify_attempts": 0, "identity_mismatches": 0, "given_name": None, "given_age": None}
+
+    if stage in ("age", "age_confirm", "verify_name"):
+        def on_verified() -> dict:
+            when = appointment["appointment_at"]
+            surgery = appointment.get("surgery") or {}
+            day = surgery.get("planned_date")
+            shown = (datetime(day.year, day.month, day.day, 12, 0, tzinfo=when.tzinfo) if day else when)
+            return stay("prep", lines["intro_prep"].format(date=spoken_date(shown, language)))
+
+        return g.handle_age_verification(state, config, appointment, caller_text, blank=blank,
+                                         lines=lines, on_verified=on_verified)
 
     if stage == "prep":
         answer = "unclear" if blank else _yes_no(text, lines["intro_prep"])

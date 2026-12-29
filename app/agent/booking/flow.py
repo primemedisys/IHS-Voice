@@ -32,10 +32,11 @@ PHASE_INTAKE = "intake"
 PHASE_OFFER = "offer"
 PHASE_TRANSFERRING = "transferring"
 PHASE_SLOT = "slot"
+PHASE_SLOT_KIND = "slot_kind"
 PHASE_ANYTHING_ELSE = "anything_else"
 PHASE_DONE = "done"
 
-BOOKING_PHASES = (PHASE_OFFER, PHASE_SLOT, PHASE_ANYTHING_ELSE)
+BOOKING_PHASES = (PHASE_OFFER, PHASE_SLOT, PHASE_SLOT_KIND, PHASE_ANYTHING_ELSE)
 
 MAX_OFFER_ATTEMPTS = 2     # unclear answers to the booking offer
 MAX_SLOT_ATTEMPTS = 2      # re-asks for day/time before saving "flexible"

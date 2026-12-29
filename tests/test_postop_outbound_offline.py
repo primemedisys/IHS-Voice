@@ -25,7 +25,7 @@ BRIEF = {
     "appointment_at": datetime(2035, 12, 20, 19, 0, tzinfo=IST),
     "surgery": {"procedure_name": "Right knee surgery", "planned_date": date(2035, 12, 10),
                 "actual_date": date(2035, 12, 12), "status": "completed"},
-    "reminder_message": "Recovery check-in", "language": "en",
+    "reminder_message": "Recovery check-in", "language": "en", "expected_age": 42,
 }
 
 
@@ -58,11 +58,21 @@ def outcomes():
     return [o for o, _, _ in saved]
 
 
-# ───────────── step 1: identity, then the check-in and the follow-up ─────────────
+def pass_identity(age="42"):
+    r = run("verify", "Yes, speaking")
+    assert r["reminder_stage"] == "age" and spoken(r) == "Thank you. Could you also tell me your age?"
+    r = run("age", age, **{k: r[k] for k in ("verify_attempts", "identity_mismatches") if k in r})
+    assert r["reminder_stage"] == "age_confirm" and spoken(r) == f"You are {int(age)} years old, correct?"
+    return run("age_confirm", "Yes", **{
+        k: r[k] for k in ("given_age", "given_name", "verify_attempts", "identity_mismatches") if k in r
+    })
+
+
+# ───────────── step 1: identity (name + age), then the check-in and the follow-up ─────────────
 
 def test_after_identity_the_call_checks_in_and_gives_the_follow_up():
     setup()
-    r = run("verify", "Yes, speaking")
+    r = pass_identity()
     assert r["reminder_stage"] == "checkin" and "action" not in r
     assert spoken(r) == ("Thank you. I am calling from Dr. Pushpak Samal's clinic to check in after your "
                          "surgery on 12 December. Your next follow-up is on 20 December at 7:00 PM. "
@@ -72,11 +82,25 @@ def test_after_identity_the_call_checks_in_and_gives_the_follow_up():
 
 def test_the_actual_surgery_date_is_spoken_and_the_planned_date_is_the_fallback():
     setup()
-    assert "12 December" in spoken(run("verify", "yes"))
+    assert "12 December" in spoken(pass_identity())
     setup(brief={**BRIEF, "surgery": {"planned_date": date(2035, 12, 10), "status": "completed"}})
-    assert "10 December" in spoken(run("verify", "yes"))
+    assert "10 December" in spoken(pass_identity())
     setup(brief={**BRIEF, "surgery": None})
-    assert "after your surgery." in spoken(run("verify", "yes")) and "follow-up" in spoken(run("verify", "yes"))
+    assert "after your surgery." in spoken(pass_identity()) and "follow-up" in spoken(pass_identity())
+
+
+def test_wrong_age_never_shows_health_details_and_two_mismatches_offer_a_callback():
+    setup()
+    r = run("age_confirm", "Yes", given_age=10, identity_mismatches=1)
+    assert r["action"] == "hangup" and outcomes() == ["wrong_person"]
+    assert "call you back" in spoken(r) and "surgery" not in spoken(r).lower() and "December" not in spoken(r)
+
+
+def test_missing_expected_age_ends_safely_without_health_details():
+    setup(brief={k: v for k, v in BRIEF.items() if k != "expected_age"})
+    r = run("verify", "yes")
+    assert r["action"] == "hangup" and "surgery" not in spoken(r).lower() and "December" not in spoken(r)
+    assert tasks and "age" in tasks[0]["issue"].lower() and not saved
 
 
 def test_wrong_person_hears_nothing_private_and_is_retried():
@@ -239,11 +263,11 @@ def test_english_urgent_words_need_no_model():
 
 def test_post_op_pre_op_and_opd_reminders_use_different_scripts():
     setup()
-    assert "check in after your surgery" in spoken(run("verify", "yes"))
+    assert "check in after your surgery" in spoken(pass_identity())
     setup(brief={**BRIEF, "stage": "pre_op"})
-    assert "preparation instructions" in spoken(run("verify", "yes")).lower()
+    assert "preparation instructions" in spoken(pass_identity()).lower()
     setup(brief={**BRIEF, "stage": "opd", "surgery": None})
-    assert "Will you be able to come?" in spoken(run("verify", "yes"))
+    assert "Will you be able to come?" in spoken(pass_identity())
 
 
 def test_hindi_and_odia_lines_have_every_key_and_the_placeholders():

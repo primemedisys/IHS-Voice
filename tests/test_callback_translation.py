@@ -26,6 +26,17 @@ class CallbackTranslationTests(unittest.TestCase):
             self.assertIsNone(service.translate_issue("ଯନ୍ତ୍ରଣା"))
             self.assertEqual(service.translate_issue("ଯନ୍ତ୍ରଣା"), "Pain")
 
+    def test_mixed_romanized_concern_is_sent_without_modifying_original(self):
+        text = "Mora leg re pain hauchi, not left"
+        llm = SimpleNamespace(invoke=unittest.mock.Mock(
+            return_value=SimpleNamespace(content='["My leg hurts, not the left."]')
+        ))
+        with patch.object(service, "get_llm", return_value=llm):
+            self.assertEqual(service.translate_issue(text), "My leg hurts, not the left.")
+        messages = llm.invoke.call_args.args[0]
+        self.assertIn("Romanized", messages[0].content)
+        self.assertIn(text, messages[1].content)
+
 
 if __name__ == "__main__":
     unittest.main()

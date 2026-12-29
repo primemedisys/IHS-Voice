@@ -56,9 +56,16 @@ def _patient(phone: str, opted_out: bool = False) -> int:
 
 def _body(phone: str, **extra) -> dict:
     now = datetime.now(timezone.utc)
-    return {"name": "Preop Sched Test", "phone": phone, "consent": True, "reminder_message": "Follow the checklist",
+    body = {"name": "Preop Sched Test", "phone": phone, "consent": True, "reminder_message": "Follow the checklist",
             "appointment_at": (now + timedelta(days=10)).isoformat(),
-            "scheduled_call_at": (now + timedelta(days=9)).isoformat(), **extra}
+            "scheduled_call_at": (now + timedelta(days=9)).isoformat()}
+    if "patient_id" not in extra:
+        # Like the dashboard: an existing patient is always linked explicitly by id.
+        with get_session() as db:
+            pid = db.scalar(select(Patient.id).where(Patient.phone_number == phone))
+        if pid is not None:
+            body["patient_id"] = pid
+    return {**body, **extra}
 
 
 def _ready_pre_op_patient(phone: str) -> int:
@@ -123,14 +130,13 @@ def t_a_cancelled_plan_blocks_new_pre_op_reminders_and_opted_out_patients_are_re
     surgery_plans.upsert_plan(pid, {"status": "cancelled"}, "Dr Test")
     assert client.post("/appointments", headers=H, json=_body(PHONES[0], stage="pre_op")).status_code == 400
 
-    _ready_pre_op_patient(PHONES[1])
+    pid2 = _ready_pre_op_patient(PHONES[1])
     with get_session() as db:
         db.execute(Patient.__table__.update().where(Patient.phone_number == PHONES[1]).values(call_opted_out=True))
-    r = client.post("/appointments", headers=H, json=_body(PHONES[1], stage="pre_op", patient_id=None))
-    assert r.status_code == 201                                                  # auto-linked, but never called (see below)
-    pid2 = r.json()["patient_id"]
+    r = client.post("/appointments", headers=H, json=_body(PHONES[1], stage="pre_op"))
+    assert r.status_code == 400 and "consented" in r.json()["detail"], r.text
     r = client.post("/appointments", headers=H, json=_body(PHONES[1], stage="pre_op", patient_id=pid2))
-    assert r.status_code == 400 and "opted out" in r.json()["detail"]
+    assert r.status_code == 400 and "consented" in r.json()["detail"], r.text
 
 
 def t_the_stage_of_a_reminder_cannot_be_changed_but_its_other_fields_can():
@@ -163,6 +169,7 @@ def t_edit_cannot_change_a_linked_reminders_patient_or_phone():
             a = db.get(Appointment, appt)
             assert (a.patient_id, a.phone, a.care_episode_id, a.surgery_plan_id) == original
             assert a.patient_id == pid
+        assert client.delete(f"/appointments/{appt}", headers=H).status_code == 200   # free the phone for the next stage
 
 
 def t_edit_cannot_revive_a_pre_op_reminder_from_a_closed_episode():

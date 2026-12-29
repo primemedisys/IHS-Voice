@@ -76,18 +76,36 @@ def request_callback(
     severity: str = "",
     prior_treatment: str = "",
     wants_appointment: bool | None = None,
+    simple_intake_update: bool | None = None,
+    injury_details_needed: bool = False,
+    next_intake_field: Literal["injury_details", "condition", "started_when", "severity", "prior_treatment"] | None = None,
 ) -> str:
     """Save what the caller has told you about their OWN injury or symptoms. Never use it
     for a question about the clinic, the caller's appointment or the doctor's instructions.
     Call it again whenever the caller adds a new detail: every call updates the same record
     for this call, so nothing is lost if the line drops. This tool does NOT end the call.
 
-    - condition: the problem in the caller's own words.
+    - condition: the complete known problem in the caller's own words, including
+      other symptoms already given. Incorporate explicit corrections instead of
+      retaining the contradicted detail; do not invent missing information.
     - started_when: when it started, as the caller said it.
     - severity: how bad it is, as the caller said it.
     - prior_treatment: medicine, plaster, scan or another doctor already tried.
     - urgency: "urgent" only if the problem is severe or getting worse.
     - wants_appointment: true if the caller wants an appointment or a clinic visit.
+    - simple_intake_update: true for a straightforward routine injury description or
+      answer to an intake question when the caller needs no other response, question,
+      request, correction, clarification, or personalized reply. Otherwise false.
+      For example, "I twisted my right leg playing football" can be simple when it
+      contains no separate request or concern and is assessed as routine.
+    - injury_details_needed: true only when the caller has reported an accident or
+      injury but has not yet said what happened or where they are hurt. Set false
+      once those details have been described, or if they deny injury.
+    - next_intake_field: optionally suggest the next missing intake category only
+      for a straightforward routine update that needs no other response or
+      personalized acknowledgement. Leave null for any question, request,
+      correction, ambiguity, appointment, urgent concern, or completed intake.
+      The system checks the suggestion against the saved record before using it.
     """
     cfg = config["configurable"]
     call_id = cfg["thread_id"]
@@ -108,6 +126,9 @@ def request_callback(
     if not _ensure_callback(call_id, phone, urgency):
         return "The inquiry was saved, but the callback could NOT be saved."
 
+    if injury_details_needed:
+        return "Saved. Injury details missing: ask what happened and where they are hurt."
+
     missing = _missing_intake(call_id)
     if missing:
         return "Saved. Intake still missing: " + ", ".join(missing) + "."
@@ -117,7 +138,7 @@ def request_callback(
 def request_identity_verification() -> str:
     """Call this when a caller whose phone matched a patient asks about their own
     appointment, doctor's instructions, reports or any private medical information.
-    The system then verifies their name and date of birth. Do not answer the private
+    The system then verifies their name and age. Do not answer the private
     question before verification is complete. Never call this for a caller who is already
     verified."""
     return "Identity verification requested."

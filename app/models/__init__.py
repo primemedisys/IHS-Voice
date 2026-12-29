@@ -15,6 +15,8 @@ from app.models.appointment_attempt import AppointmentAttempt
 from app.models.care_episode import CareEpisode
 from app.models.surgery_plan import SurgeryPlan
 from app.models.patient_booking import PatientBooking, PatientBookingEvent
+from app.models.patient_category import PatientCategory, PatientCategoryLink
+from app.models.opd_visit import OpdVisit
 
 __all__ = [
     "Patient", 
@@ -35,4 +37,7 @@ __all__ = [
     "SurgeryPlan",
     "PatientBooking",
     "PatientBookingEvent",
+    "PatientCategory",
+    "PatientCategoryLink",
+    "OpdVisit",
 ]

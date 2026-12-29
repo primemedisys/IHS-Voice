@@ -8,7 +8,7 @@ A DB failure here is logged but never crashes the live call.
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.database import get_session
 from app.models.call_logs import CallLog
@@ -59,6 +59,16 @@ def end_call(call_id: str, caller_type: str | None, patient_id: int | None, urge
                 log.ended_at = datetime.now(timezone.utc)
     except Exception:
         logger.error("❌ [CallService] Could not log call end: %s", call_id)
+
+
+def mark_call_ended(call_id: str) -> None:
+    """Close an unfinished log without overwriting its clinical or identity fields."""
+    try:
+        with get_session() as db:
+            db.execute(update(CallLog).where(CallLog.call_id == call_id, CallLog.ended_at.is_(None))
+                       .values(ended_at=datetime.now(timezone.utc)))
+    except Exception:
+        logger.exception("Could not mark call ended: %s", call_id)
 
 def create_callback(
     call_id: str,

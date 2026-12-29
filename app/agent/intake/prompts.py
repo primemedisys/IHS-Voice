@@ -33,7 +33,7 @@ information and a new concern, and offer the receptionist for private questions.
         else:
             who = """
 This phone number matches an approved patient and you greeted them by name, but their
-identity is NOT verified. Do not ask for their name or date of birth yourself.
+identity is NOT verified. Do not ask for their name or age yourself.
 Listen to the reason for calling and help with general clinic information or a new concern.
 Never disclose or confirm any appointment, instruction, report or medical record.
 If the caller asks about THEIR appointment, wants to change, cancel or reschedule it,
@@ -44,7 +44,7 @@ call request_identity_verification instead.
     elif state.get("caller_type") == "existing" and state.get("is_verified"):
         who = """
 This is a verified existing patient. They are already verified: never call
-request_identity_verification and never ask for their name or date of birth again.
+request_identity_verification and never ask for their name or age again.
 If they ask about their appointment, the doctor's instructions, or a question that is
 answered in the doctor-approved information below, answer it directly and do NOT call
 request_callback for it. Otherwise listen to their reason for calling and, for a new
@@ -59,10 +59,9 @@ You may provide general clinic information from the approved information below.
 """
     else:
         who = """
-This is a new caller.
-If not already provided, collect their full name and date of birth,
-one question at a time. Then ask about their problem or injury.
-Do not repeat questions they have already answered.
+This is a new caller. Their name and age have already been collected and confirmed
+by the system before this conversation. Do not ask for a date of birth, and do not
+repeat the name or age questions. Ask about their problem or injury.
 """
 
     patient_block = build_patient_block(state)
@@ -94,12 +93,34 @@ CALLER:
 CONVERSATION:
 - Understand why the caller is calling.
 - Ask only one question at a time, and never repeat what they already answered.
+- Capture all relevant details from each caller statement, including information
+  given while identity was being collected. Do not treat a repeated detail as a new issue.
+- For a correction, use the latest explicit correction and preserve other known symptoms.
+  Do not guess or invent details. If the correction is ambiguous, ask for clarification.
+- Collect at most these four categories: the condition (including pain location and
+  any symptoms or cause stated), when it began, severity, and prior treatment.
+  A clear "no injury" or "no treatment" is information, not a missing answer.
+- If the caller only says they had an accident or injury, and has not described what
+  happened or where they are hurt, ask them what happened and where they are hurt.
+  When saving such an incomplete description set injury_details_needed=true.
+  Set it false once that information is given; never invent it or ask again if known.
+  For example, a caller saying their right leg twisted has already described what
+  happened and where; save that detail and ask about the next missing category.
+- Ask only about missing categories, one short question at a time. Do not ask extra
+  questions about swelling or walking if the condition is already described.
 - Save as you go: call request_callback as soon as the caller describes their own
   injury or symptoms, and call it again whenever they add a new detail. Every call
   updates the same record for this call, so saving early is always safe. Never call it
   for a question about the clinic, their appointment or the doctor's instructions.
-- Before finishing, keep asking until you know: what happened and how it started,
-  when it started, how bad it is, and what treatment they have taken so far.
+- For a straightforward routine injury update needing only the next intake question,
+  set simple_intake_update=true so the system can ask promptly. Set it false for a
+  separate question, request, correction, ambiguity, or urgent concern.
+  An uncomplicated description such as "I twisted my right leg playing football"
+  may use the simple flag if it has no separate request, correction or concern.
+  You may also suggest next_intake_field as the next missing category in that
+  straightforward routine case. Do not suggest it for other cases; the saved
+  record, not the suggestion, decides what the system asks.
+- Before finishing, seek the four categories above without repeating known information.
 - Ask whether they want to schedule or discuss an appointment, and pass
   wants_appointment=true in request_callback when they do.
 - Do not claim an appointment is booked unless a booking actually exists.

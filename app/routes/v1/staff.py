@@ -36,7 +36,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.database import get_session
@@ -61,11 +61,129 @@ from app.services.shared.caller_decisions import approve_caller, decline_caller
 from app.services.shared import instructions as instruction_service
 from app.services.shared import patient_admin
 from app.services.shared import patient_bookings
+from app.services.shared import patient_categories
+from app.services.shared import opd_visits
+from app.services.shared import person_deletion
 from app.services.shared import stages as stage_service
 from app.services.shared import surgery_plans
 from app.services.shared.stages import StageError
 
 router = APIRouter(prefix="/staff", tags=["staff"], dependencies=[Depends(_require_key)])
+
+
+class OpdVisitAction(BaseModel):
+    updated_by: str | None = Field(default=None, max_length=100)
+
+
+@router.post("/patients/{patient_id}/opd-visit/{action}")
+async def change_opd_visit(patient_id: int, action: Literal["start", "complete"], body: OpdVisitAction) -> dict:
+    try:
+        return await asyncio.to_thread(opd_visits.change_visit, patient_id, action, body.updated_by)
+    except opd_visits.VisitError as error:
+        raise HTTPException(status_code=error.status, detail=str(error))
+
+
+class CategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class CategoryPatients(BaseModel):
+    patient_ids: list[int] = Field(min_length=1, max_length=500)
+
+
+@router.get("/patient-categories")
+async def patient_category_list() -> list[dict]:
+    return await asyncio.to_thread(patient_categories.list_categories)
+
+
+@router.post("/patient-categories", status_code=201)
+async def patient_category_create(body: CategoryCreate) -> dict:
+    try:
+        return await asyncio.to_thread(patient_categories.create_category, body.name)
+    except patient_categories.CategoryError as error:
+        raise HTTPException(status_code=error.status, detail=str(error))
+
+
+@router.delete("/patient-categories/{category_id}")
+async def patient_category_delete(category_id: int) -> dict:
+    if not await asyncio.to_thread(patient_categories.delete_category, category_id):
+        raise HTTPException(status_code=404, detail="Category not found.")
+    return {"deleted": True}
+
+
+@router.get("/patient-categories/{category_id}/patients")
+async def patient_category_patients(category_id: int) -> list[dict]:
+    try:
+        return await asyncio.to_thread(patient_categories.list_category_patients, category_id)
+    except patient_categories.CategoryError as error:
+        raise HTTPException(status_code=error.status, detail=str(error))
+
+
+@router.post("/patient-categories/{category_id}/patients")
+async def patient_category_add_patients(category_id: int, body: CategoryPatients) -> dict:
+    try:
+        return await asyncio.to_thread(patient_categories.add_patients, category_id, body.patient_ids)
+    except patient_categories.CategoryError as error:
+        raise HTTPException(status_code=error.status, detail=str(error))
+
+
+@router.delete("/patient-categories/{category_id}/patients/{patient_id}")
+async def patient_category_remove_patient(category_id: int, patient_id: int) -> dict:
+    if not await asyncio.to_thread(patient_categories.remove_patient, category_id, patient_id):
+        raise HTTPException(status_code=404, detail="Category membership not found.")
+    return {"removed": True}
+
+
+@router.get("/patients/{patient_id}/categories")
+async def patient_categories_for_patient(patient_id: int) -> list[dict]:
+    try:
+        return await asyncio.to_thread(patient_categories.list_patient_categories, patient_id)
+    except patient_categories.CategoryError as error:
+        raise HTTPException(status_code=error.status, detail=str(error))
+
+
+@router.get("/person-management")
+async def person_management(kind: Literal["patient", "caller"] = "patient", q: str = "", offset: int = 0, limit: int = 50) -> dict:
+    def fetch():
+        from app.models.patient import Patient
+        with get_session() as db:
+            if kind == "patient":
+                query = select(Patient)
+                if q.strip():
+                    query = query.where(or_(Patient.full_name.ilike(f"%{q.strip()}%"), Patient.phone_number.ilike(f"%{q.strip()}%")))
+                records = list(db.scalars(query.order_by(Patient.id.desc()).offset(max(offset, 0)).limit(min(max(limit, 1), 100) + 1)))
+                rows = [{"id": p.id, "name": p.full_name, "phone": p.phone_number, "status": p.care_stage} for p in records]
+            else:
+                query = select(Caller).where(Caller.patient_id.is_(None), ~select(Patient.id).where(Patient.phone_number == Caller.phone).exists())
+                if q.strip():
+                    query = query.where(or_(Caller.name.ilike(f"%{q.strip()}%"), Caller.phone.ilike(f"%{q.strip()}%")))
+                records = list(db.scalars(query.order_by(Caller.id.desc()).offset(max(offset, 0)).limit(min(max(limit, 1), 100) + 1)))
+                rows = [{"id": c.id, "name": c.name, "phone": c.phone, "status": c.status} for c in records]
+            size = min(max(limit, 1), 100)
+            return {"items": rows[:size], "has_more": len(rows) > size}
+    return await asyncio.to_thread(fetch)
+
+
+@router.delete("/person-management/{kind}/{person_id}")
+async def delete_managed_person(kind: Literal["patient", "caller"], person_id: int) -> dict:
+    try:
+        deleted = await asyncio.to_thread(person_deletion.delete_person_with_call_recheck, kind, person_id)
+    except person_deletion.DeletionConflict as error:
+        raise HTTPException(status_code=409, detail=str(error))
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Person not found")
+    return {"deleted": True}
+
+
+@router.post("/person-management/patient/{patient_id}/reconcile-calls")
+async def reconcile_patient_calls_for_deletion(patient_id: int) -> dict:
+    """Refresh provider-confirmed call end times; never perform the deletion."""
+    try:
+        return await asyncio.to_thread(person_deletion.reconcile_patient_call_ends, patient_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except Exception:
+        raise HTTPException(status_code=503, detail="Could not check call status with the provider.")
 
 
 class StatusUpdate(BaseModel):
@@ -346,6 +464,12 @@ def _overview_analytics(period: str) -> dict:
                 ],
             },
             "recent_activity": recent[:20],
+            # Separate lists keep one busy direction from hiding the other
+            # when the dashboard switches between inbound and outbound.
+            "recent_activity_by_type": {
+                direction: [item for item in recent if item["type"] == direction][:20]
+                for direction in ("inbound", "outbound")
+            },
         }
 
 
@@ -464,6 +588,8 @@ class DecisionUpdate(BaseModel):
     # optional corrections when approving (the dashboard may omit them)
     name: str | None = Field(default=None, max_length=200)
     date_of_birth: date | None = None
+    age: int | None = Field(default=None, ge=0, le=120)
+    location: str | None = Field(default=None, max_length=200)
     preferred_language: Literal["en", "hi", "or"] | None = None
     updated_by: str | None = Field(default=None, max_length=100)
 
@@ -471,6 +597,8 @@ class DecisionUpdate(BaseModel):
 def _caller_row(c: Caller) -> dict:
     return {
         "id": c.id, "name": c.name, "phone": c.phone, "status": c.status, "patient_id": c.patient_id,
+        "date_of_birth": c.date_of_birth, "age": c.age, "location": c.location,
+        "age_recorded_on": c.age_recorded_on.isoformat() if c.age_recorded_on else None,
         "total_calls": c.total_calls, "first_call_at": _ist(c.first_call_at), "last_call_at": _ist(c.last_call_at),
     }
 
@@ -510,6 +638,7 @@ def _caller_detail(caller_id: int) -> dict | None:
                 {
                     "call_id": log.call_id,
                     "direction": log.direction or "unknown",
+                    "assistant_notes": log.assistant_notes,
                     "appointment_id": log.appointment_id,
                     "started_at": _ist(log.started_at),
                     "summary": summaries.get(log.call_id),
@@ -537,12 +666,12 @@ async def caller_detail(caller_id: int) -> dict:
 
 @router.post("/callers/{caller_id}/status")
 async def update_caller_status(caller_id: int, body: DecisionUpdate) -> dict:
-    """Approve or decline the PERSON. Approve creates/links the patient (staff may correct name/DOB)."""
+    """Approve or decline the PERSON. Approve creates/links the patient (staff may correct name/age/DOB)."""
     try:
         if body.status == "approved":
             result = await asyncio.to_thread(
                 approve_caller, caller_id, body.name, body.date_of_birth,
-                body.preferred_language, body.updated_by,
+                body.preferred_language, body.updated_by, body.age, body.location,
             )
         else:
             result = await asyncio.to_thread(decline_caller, caller_id)
@@ -596,6 +725,9 @@ async def save_bot_config(key: str, body: ConfigUpdate) -> dict:
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
     invalidate(key)          # this process: 0 seconds
+    if key == "fixed_replies":
+        from app.speech.factory import request_fixed_prewarm
+        request_fixed_prewarm()
     return row
 
 
@@ -613,6 +745,9 @@ async def rollback_bot_config(key: str, body: RollbackBody) -> dict:
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
     invalidate(key)
+    if key == "fixed_replies":
+        from app.speech.factory import request_fixed_prewarm
+        request_fixed_prewarm()
     return row
 
 # ==================================================
@@ -639,7 +774,9 @@ async def rollback_bot_config(key: str, body: RollbackBody) -> dict:
 class PatientUpdate(BaseModel):
     full_name: str | None = Field(default=None, max_length=200)
     phone_number: str | None = Field(default=None, max_length=30)
+    location: str | None = Field(default=None, max_length=200)
     date_of_birth: date | None = None
+    age: int | None = Field(default=None, ge=0, le=120)
     preferred_language: Literal["en", "hi", "or"] | None = None
     call_opted_out: bool | None = None
     reminder_consent: bool | None = None
@@ -701,6 +838,17 @@ async def patient_profile(patient_id: int, stage: str | None = None) -> dict:
     if not row:
         raise HTTPException(status_code=404, detail="Patient not found")
     return row
+
+@router.post("/patients/{patient_id}/cancel-opd")
+async def cancel_opd_registration(patient_id: int) -> dict:
+    """Return an OPD patient to the New Callers list."""
+    try:
+        return await asyncio.to_thread(
+            patient_admin.cancel_opd_registration,
+            patient_id,
+        )
+    except StageError as error:
+        raise _stage_http(error)
 
 
 class StageMove(BaseModel):

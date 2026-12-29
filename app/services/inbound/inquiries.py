@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 # Only these fields may be written. Anything else a caller passes is ignored,
 # so a typo can never touch `id`, `created_at`, `call_id`, ...
 UPDATABLE: frozenset[str] = frozenset({
-    "phone", "patient_id", "patient_type", "name", "date_of_birth", "identity_status",
+    "phone", "patient_id", "patient_type", "name", "location", "date_of_birth", "age", "age_recorded_on", "identity_status",
     "condition", "symptoms", "started_when", "severity", "prior_treatment",
     "wants_appointment", "wants_receptionist",
     "preferred_date", "preferred_time", "preferred_slot_text",

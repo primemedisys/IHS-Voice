@@ -1,8 +1,8 @@
 """
 app/services/outbound/scheduler.py
 ──────────────────────────────────
-The "cron job": every few minutes it looks for appointments that are about 24 hours away
-and calls those patients, only during calling hours. Started once from main.py's lifespan.
+The scheduler checks for reminders whose scheduled call time has arrived and calls
+eligible patients during calling hours. Started once from main.py's lifespan.
 
 Safe to leave running: OUTBOUND_ENABLED=false makes every pass do nothing.
 """
@@ -55,7 +55,8 @@ def start() -> None:
     )
     _scheduler.start()
     state = "ON" if settings.OUTBOUND_ENABLED else "OFF (OUTBOUND_ENABLED=false)"
-    logger.info("⏰ [Reminders] Scheduler started, calls are %s", state)
+    logger.info("⏰ [Reminders] Scheduler started, polling every %s minutes, calls are %s",
+                settings.REMINDER_POLL_MINUTES, state)
 
 
 def stop() -> None:

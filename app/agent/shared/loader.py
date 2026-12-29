@@ -203,6 +203,7 @@ import contextvars
 import json
 import logging
 import random
+import threading
 import time
 from pathlib import Path
 from typing import Iterator
@@ -230,7 +231,8 @@ REQUIRED_REPLIES = (
     "greeting",
     "ask_identity",
     "ask_name",
-    "ask_dob",
+    "ask_age",
+    "ask_how_help",
     "verified",
     "verify_retry",
     "verify_failed",
@@ -244,12 +246,14 @@ REQUIRED_REPLIES = (
     "filler_question",
     "greeting_existing",
     "verify_ask_name",
-    "verify_ask_dob",
+    "verify_ask_age",
+    "confirm_age",
+    "age_retry",
     "identity_refused",
     "identity_failed_offer",
     "someone_else_answering",
     "new_ask_name",
-    "new_ask_dob",
+    "new_ask_age",
     "receptionist_connecting",
     "offer_booking",
     "offer_unclear",
@@ -318,37 +322,77 @@ def _read(name: str) -> dict:
 # ==================================================
 
 _cache: dict[str, tuple[dict, float]] = {}      # key -> (value, read at)
+_refresh_lock = threading.RLock()
+
+
+def refresh_db_config() -> None:
+    """Refresh active settings together at the beginning of a call or turn.
+
+    This also sees changes made by another worker or directly in PostgreSQL.
+    On database failure keep the last good data, as the existing loader does.
+    """
+    if settings.BOT_CONFIG_SOURCE.lower() != "db":
+        return
+    with _refresh_lock:
+        try:
+            values = bot_config.read_active_values()
+        except Exception:
+            logger.exception("bot_config: could not refresh configuration")
+            return
+        now = time.monotonic()
+        for key in bot_config.CONFIG_KEYS:
+            if key not in values:
+                # An inactive/deleted row must not stay live via the memory cache.
+                invalidate(key)
+                continue
+            value = values[key]
+            try:
+                bot_config.validate_key(key, value)
+            except ValueError:
+                logger.exception("bot_config: ignoring invalid '%s'", key)
+                continue
+            previous = _cache.get(key)
+            if key == "fixed_replies" and (previous is None or previous[0] != value):
+                from app.speech.cache import fixed_pieces
+                fixed_pieces.cache_clear()
+            _cache[key] = (value, now)
 
 
 def _load(key: str) -> dict:
     """One config file: cache -> database -> last good copy -> JSON file."""
-    hit = _cache.get(key)
-    now = time.monotonic()
-    if hit and now - hit[1] < CACHE_TTL_SECONDS:
-        return hit[0]                                   # fast path, no database round-trip
+    with _refresh_lock:
+        hit = _cache.get(key)
+        now = time.monotonic()
+        if hit and now - hit[1] < CACHE_TTL_SECONDS:
+            return hit[0]
 
-    value = None
-    if settings.BOT_CONFIG_SOURCE.lower() == "db":
-        try:
-            value = bot_config.read_value(key)
-        except Exception:
-            logger.exception("bot_config: could not read '%s' from the database", key)
+        value = None
+        if settings.BOT_CONFIG_SOURCE.lower() == "db":
+            try:
+                value = bot_config.read_value(key)
+            except Exception:
+                logger.exception("bot_config: could not read '%s' from the database", key)
 
-    if value is None:
-        value = hit[0] if hit else _read(f"{key}.json")  # never break a live call
-        if hit is None:
-            logger.warning("bot_config: '%s' is not in the database, using data/%s.json", key, key)
+        if value is None:
+            value = hit[0] if hit else _read(f"{key}.json")
+            if hit is None:
+                logger.warning("bot_config: '%s' is not in the database, using data/%s.json", key, key)
 
-    _cache[key] = (value, now)
-    return value
+        _cache[key] = (value, now)
+        return value
 
 
 def invalidate(key: str | None = None) -> None:
     """Drop one key (or everything) after a save. The next turn reads it fresh."""
-    if key is None:
-        _cache.clear()
-    else:
-        _cache.pop(key, None)
+    with _refresh_lock:
+        if key is None:
+            _cache.clear()
+        else:
+            _cache.pop(key, None)
+        if key is None or key == "fixed_replies":
+            # The audio cache maintains a separate index of fixed text.
+            from app.speech.cache import fixed_pieces
+            fixed_pieces.cache_clear()
 
 
 def load_clinic() -> dict:

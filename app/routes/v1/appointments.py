@@ -68,7 +68,8 @@ def _require_key(x_api_key: str = Header(default="")) -> None:
 class ManualAppointment(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     phone: str = Field(min_length=1, max_length=30)
-    date_of_birth: date | None = None          # required when a new patient is created
+    date_of_birth: date | None = None          # optional; when given, age is recalculated from it
+    # age: age in years, required when a new patient is created without a date of birth
     appointment_at: datetime
     scheduled_call_at: datetime
     reminder_message: str = Field(min_length=1, max_length=4000)
@@ -187,10 +188,14 @@ def save_manual_appointment(data: ManualAppointment) -> dict:
                 raise ValueError(
                     "This phone number already exists. Use the existing patient or check the number."
                 )
-            if data.date_of_birth is None:
-                raise ValueError("Date of birth is required to create the patient record.")
+            # Pre-op / post-op reminders must be linked to an existing confirmed patient; never
+            # create a new patient for them.
+            if data.stage in S.EPISODE_STAGES:
+                _stage_links(db, None, data.stage)
+            if data.stage == S.OPD and data.date_of_birth is None and data.age is None:
+                raise ValueError("Age or date of birth is required to create the patient record.")
             patient, _created = patient_service.ensure_patient(
-                db, phone=phone, name=name, date_of_birth=data.date_of_birth,
+                db, phone=phone, name=name, date_of_birth=data.date_of_birth, age=data.age,
                 language=language, stage=data.stage, user=data.updated_by,
             )
             if patient.call_opted_out or not patient.reminder_consent:
@@ -210,7 +215,7 @@ def save_manual_appointment(data: ManualAppointment) -> dict:
             phone=phone,
             appointment_at=data.appointment_at,
             scheduled_call_at=data.scheduled_call_at,
-            patient_age=data.age,
+            patient_age=(patient_service.age_from_dob(data.date_of_birth) if data.date_of_birth is not None else data.age),
             injury_details=(data.injury_details or "").strip() or None,
             reminder_message=message,
             language=language,
@@ -279,16 +284,20 @@ def update_manual_appointment(appointment_id: int, data: ManualAppointment) -> d
         if data.patient_id is not None:
             patient_id = _resolve_patient_id(db, phone, data.patient_id)
         elif appointment.patient_id is not None:
-            patient_id = appointment.patient_id           # keep the existing link
+            # Keep the existing link only while the edited phone still belongs to that patient.
+            linked = db.get(Patient, appointment.patient_id)
+            if linked is None or linked.phone_number != phone:
+                raise ValueError("A linked reminder cannot be reassigned to a different patient or phone.")
+            patient_id = appointment.patient_id
         else:
             if patient_service.find_by_phone(db, phone) is not None:
                 raise ValueError(
                     "This phone number already exists. Use the existing patient or check the number."
                 )
-            if data.date_of_birth is None:
-                raise ValueError("Date of birth is required to create the patient record.")
+            if appointment.stage == S.OPD and data.date_of_birth is None and data.age is None:
+                raise ValueError("Age or date of birth is required to create the patient record.")
             patient, _created = patient_service.ensure_patient(
-                db, phone=phone, name=name, date_of_birth=data.date_of_birth,
+                db, phone=phone, name=name, date_of_birth=data.date_of_birth, age=data.age,
                 language=language, stage=appointment.stage, user=data.updated_by,
             )
             if patient.call_opted_out or not patient.reminder_consent:
@@ -310,7 +319,8 @@ def update_manual_appointment(appointment_id: int, data: ManualAppointment) -> d
         appointment.phone = phone
         appointment.appointment_at = data.appointment_at
         appointment.scheduled_call_at = data.scheduled_call_at
-        appointment.patient_age = data.age
+        appointment.patient_age = (
+            patient_service.age_from_dob(data.date_of_birth) if data.date_of_birth is not None else data.age)
         appointment.injury_details = (data.injury_details or "").strip() or None
         appointment.reminder_message = message
         appointment.language = language

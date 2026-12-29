@@ -50,8 +50,9 @@ _COLUMNS = {
     "consent": {"consent", "reminder consent"},
 }
 
+# Age or DOB is checked row by row (DOB is optional; when present the age is derived from it).
 _REQUIRED = (
-    "name", "phone", "dob", "date", "time",
+    "name", "phone", "date", "time",
     "call_date", "call_time", "reminder_message",
 )
 
@@ -168,6 +169,7 @@ def import_excel(content: bytes) -> dict:
                 injury = str(cell(row, "injury") or "").strip() or None
                 age_value = cell(row, "age")
                 age = None
+                age_invalid = False
                 reason = None
 
                 if age_value not in (None, ""):
@@ -177,15 +179,19 @@ def import_excel(content: bytes) -> dict:
                             raise ValueError
                         age = int(age_number)
                     except (TypeError, ValueError, OverflowError):
-                        reason = "invalid age"
+                        age_invalid = True
+
+                # DOB is optional; when supplied it is authoritative and the age is derived from it.
+                if dob is not None:
+                    age = patient_service.age_from_dob(dob)
 
                 if not reason:
                     if not name:
                         reason = "missing name"
                     elif not phone:
                         reason = "invalid phone number"
-                    elif not dob:
-                        reason = "missing or invalid date of birth"
+                    elif dob is None and age is None:
+                        reason = "invalid age" if age_invalid else "missing age or date of birth"
                     elif not appointment_day or not appointment_time:
                         reason = "invalid appointment date or time"
                     elif not call_day or not call_time:
@@ -247,7 +253,7 @@ def import_excel(content: bytes) -> dict:
                 )
 
                 patient, patient_created = patient_service.ensure_patient(
-                    db, phone=phone, name=name, date_of_birth=dob,
+                    db, phone=phone, name=name, date_of_birth=dob, age=age,
                     language=language, stage=S.OPD, user="excel_import",
                 )
                 if patient.call_opted_out or not patient.reminder_consent:
@@ -454,11 +460,12 @@ def get_brief(appointment_id: int | None) -> dict | None:
         if not appointment:
             return None
         
-        language = appointment.language
-        if not language and appointment.patient_id:
-            patient = db.get(Patient, appointment.patient_id)
-            language = patient.preferred_language if patient else None
-            
+        patient = db.get(Patient, appointment.patient_id) if appointment.patient_id else None
+        language = appointment.language or (patient.preferred_language if patient else None)
+        expected_age = patient_service.effective_age(patient) if patient else None
+        if expected_age is None:
+            expected_age = appointment.patient_age
+
         surgery = None
         if appointment.surgery_plan_id:
             plan = db.get(SurgeryPlan, appointment.surgery_plan_id)
@@ -475,6 +482,7 @@ def get_brief(appointment_id: int | None) -> dict | None:
             "appointment_at": appointment.appointment_at,
             "scheduled_call_at": appointment.scheduled_call_at,
             "patient_age": appointment.patient_age,
+            "expected_age": expected_age,
             "injury_details": appointment.injury_details,
             "reminder_message": appointment.reminder_message,
             "language": language,

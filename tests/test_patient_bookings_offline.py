@@ -2,7 +2,7 @@
 import unittest
 import importlib
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 from sqlalchemy import create_engine, select
@@ -19,6 +19,7 @@ from app.models.care_episode import CareEpisode
 from app.models.caller import Caller
 from app.models.call_logs import CallLog
 from app.models.call_summary import CallSummary
+from app.models.inbound_inquiry import InboundInquiry
 from app.models.patient import Patient
 from app.models.patient_booking import PatientBooking, PatientBookingEvent
 from app.services.shared import caller_decisions, patient_bookings as bookings, patient_context
@@ -30,7 +31,7 @@ from app.routes.v1.appointments import _require_key
 class BookingTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-        for table in (Patient.__table__, Caller.__table__, Callback.__table__, CallLog.__table__,
+        for table in (Patient.__table__, Caller.__table__, InboundInquiry.__table__, Callback.__table__, CallLog.__table__,
                       CallSummary.__table__, Appointment.__table__, CareEpisode.__table__,
                       PatientBooking.__table__, PatientBookingEvent.__table__):
             table.create(self.engine, checkfirst=True)
@@ -167,6 +168,29 @@ class BookingTests(unittest.TestCase):
             self.assertEqual(db.get(Callback, request_id).status, "approved")
         with self.assertRaises(bookings.BookingError):
             bookings.create_booking(1, self.second + timedelta(hours=1), "opd", "Assistant", request_id)
+
+    def test_request_slot_is_formatted_in_english_without_changing_original(self):
+        original = "ସୋମବାର, 28 ଡିସେମ୍ବର, 6 PM"
+        with Session(self.engine) as db:
+            db.add(InboundInquiry(call_id="english-slot", phone="+919812345670",
+                                  preferred_date=date(2026, 12, 28), preferred_time="18:00"))
+            db.add(Callback(call_id="english-slot", phone="+919812345670", issue="Appointment",
+                            urgency="routine", status="pending", reason="appointment_request",
+                            preferred_slot=original))
+            db.commit()
+        for row in (bookings.list_requests(1)[0], bookings.list_pending_requests()[0]):
+            self.assertEqual(row["preferred_slot_en"], "Monday, 28 December, 6 PM")
+            self.assertEqual(row["preferred_slot"], original)
+
+    def test_unstructured_request_keeps_original_without_guessing(self):
+        with Session(self.engine) as db:
+            db.add(Callback(call_id="unstructured-slot", phone="+919812345670", issue="Appointment",
+                            urgency="routine", status="pending", reason="appointment_request",
+                            preferred_slot="Caller will confirm later"))
+            db.commit()
+        row = bookings.list_requests(1)[0]
+        self.assertIsNone(row["preferred_slot_en"])
+        self.assertEqual(row["preferred_slot"], "Caller will confirm later")
 
     def test_request_remains_linked_when_patient_phone_changes(self):
         with Session(self.engine) as db:

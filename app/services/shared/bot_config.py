@@ -76,6 +76,13 @@ def read_value(key: str) -> dict | None:
         return row.value
 
 
+def read_active_values() -> dict[str, dict]:
+    """Read all active bot configuration in one database transaction."""
+    with get_session() as db:
+        rows = db.scalars(select(BotConfig).where(BotConfig.is_active.is_(True)))
+        return {row.key: row.value for row in rows if row.key in CONFIG_KEYS}
+
+
 def _summary(row: BotConfig) -> dict:
     return {
         "key": row.key,

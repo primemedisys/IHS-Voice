@@ -179,14 +179,28 @@ def postop_assistant(state, config: RunnableConfig, appointment: dict):
         when = appointment["appointment_at"]
         if when <= datetime.now(timezone.utc):
             return finish(lines["missing"])                                           # never call about a past visit
-        day = _surgery_day(appointment.get("surgery") or {}, when)
-        followup = {"followup_date": spoken_date(when, language),
-                    "followup_time": spoken_time(when)}
-        if day:
-            intro = lines["intro_checkin"].format(date=spoken_date(day, language), **followup)
-        else:
-            intro = lines["intro_checkin_nodate"].format(**followup)
-        return stay("checkin", intro)
+        if g._expected_age(appointment) is None:
+            g._staff_followup(config, state, appointment,
+                              "Post-op check-in: the patient's age or date of birth is missing, so "
+                              "identity could not be verified. Please update the patient record.")
+            return finish(lines["verify_failed"])
+        return {"messages": [AIMessage(lines["age_ask"])], "reminder_stage": "age",
+                "verify_attempts": 0, "identity_mismatches": 0, "given_name": None, "given_age": None}
+
+    if stage in ("age", "age_confirm", "verify_name"):
+        def on_verified() -> dict:
+            when = appointment["appointment_at"]
+            day = _surgery_day(appointment.get("surgery") or {}, when)
+            followup = {"followup_date": spoken_date(when, language),
+                        "followup_time": spoken_time(when)}
+            if day:
+                intro = lines["intro_checkin"].format(date=spoken_date(day, language), **followup)
+            else:
+                intro = lines["intro_checkin_nodate"].format(**followup)
+            return stay("checkin", intro)
+
+        return g.handle_age_verification(state, config, appointment, caller_text, blank=blank,
+                                         lines=lines, on_verified=on_verified)
 
     if stage == "checkin":
         if blank:

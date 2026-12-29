@@ -17,6 +17,7 @@ from app.models.appointment import Appointment  # noqa: E402
 from app.models.care_episode import CareEpisode  # noqa: E402
 from app.models.instruction_question import InstructionQuestion  # noqa: E402
 from app.models.patient import Patient  # noqa: E402
+from app.models.patient_booking import PatientBooking, PatientBookingEvent  # noqa: E402
 from app.models.patient_instruction import PatientInstruction  # noqa: E402
 from app.models.surgery_plan import SurgeryPlan  # noqa: E402
 from app.services.shared import instructions as ins  # noqa: E402
@@ -30,6 +31,10 @@ def _cleanup():
         ids = list(db.scalars(select(Patient.id).where(Patient.phone_number.in_(PHONES))))
         if ids:
             db.execute(delete(Appointment).where(Appointment.patient_id.in_(ids)))
+            booking_ids = list(db.scalars(select(PatientBooking.id).where(PatientBooking.patient_id.in_(ids))))
+            if booking_ids:
+                db.execute(delete(PatientBookingEvent).where(PatientBookingEvent.booking_id.in_(booking_ids)))
+                db.execute(delete(PatientBooking).where(PatientBooking.id.in_(booking_ids)))
             db.execute(delete(InstructionQuestion).where(InstructionQuestion.patient_id.in_(ids)))
             db.execute(delete(PatientInstruction).where(PatientInstruction.patient_id.in_(ids)))
             db.execute(delete(SurgeryPlan).where(SurgeryPlan.patient_id.in_(ids)))
@@ -141,10 +146,11 @@ def t_the_context_follows_the_patients_current_stage():
     _seed(pid)
     now = datetime.now(timezone.utc)
     with get_session() as db:
-        db.add(Appointment(patient_id=pid, patient_name="Context Test", phone=PHONES[0], stage="opd",
-                           appointment_at=now + timedelta(days=3), reminder_message="opd visit"))
-        db.add(Appointment(patient_id=pid, patient_name="Context Test", phone=PHONES[0], stage="pre_op",
-                           appointment_at=now + timedelta(days=9), reminder_message="pre-op visit"))
+        # The agent context reads staff-confirmed bookings, never reminder-call rows.
+        db.add(PatientBooking(patient_id=pid, stage="opd", status="confirmed",
+                              appointment_at=now + timedelta(days=3)))
+        db.add(PatientBooking(patient_id=pid, stage="pre_op", status="confirmed",
+                              appointment_at=now + timedelta(days=9)))
 
     context = patient_context.build_opd_context(pid, verified=True)                    # still OPD
     assert context["stage"] == "opd" and "surgery_plan" not in context

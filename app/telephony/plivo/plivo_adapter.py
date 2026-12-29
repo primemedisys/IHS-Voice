@@ -8,10 +8,12 @@ messages, transfers live calls through Plivo's REST API, and checks webhook sign
 import asyncio
 import base64
 import logging
+import time
 from urllib.parse import unquote
 from xml.sax.saxutils import escape, quoteattr
 
 import plivo
+from requests.exceptions import ConnectionError as RequestsConnectionError, Timeout
 
 from app.config import settings
 from app.telephony.base import (
@@ -116,19 +118,42 @@ class PlivoAdapter(TelephonyAdapter):
     # ==================================================
 
     async def transfer_call(self, call_id: str, url: str) -> None:
-        """Tell Plivo to fetch new XML for the caller's leg (the SDK is blocking, so run it in a thread)."""
-        client = self._rest()
-        await asyncio.to_thread(
-            client.calls.transfer,
-            call_uuid=call_id, legs="aleg", aleg_url=url, aleg_method="POST",
-        )
-        logger.info("✅ [Plivo] Call %s transferred", call_id)
+        """Send exactly one transfer request; response acceptance is not a completed transfer."""
+        if not (settings.PLIVO_AUTH_ID and settings.PLIVO_AUTH_TOKEN):
+            raise plivo.exceptions.AuthenticationError("Plivo transfer credentials are not configured")
+
+        def send_once() -> None:
+            # The SDK's high-level voice helper retries some 5xx responses.
+            # A transfer POST may already have taken effect, so use its generic
+            # request method without the voice retry flag, on a dedicated client.
+            with plivo.RestClient(
+                settings.PLIVO_AUTH_ID, settings.PLIVO_AUTH_TOKEN,
+                timeout=settings.PLIVO_TRANSFER_API_TIMEOUT_SECONDS,
+            ) as client:
+                client.request(
+                    "POST", ("Call", call_id),
+                    {"legs": "aleg", "aleg_url": url, "aleg_method": "POST"},
+                )
+
+        started = time.perf_counter()
+        try:
+            await asyncio.to_thread(send_once)
+        finally:
+            logger.info("⏱️ [Plivo] transfer API operation %.2fs",
+                        time.perf_counter() - started)
+        logger.info("[Plivo] Transfer request accepted; connection not yet confirmed")
 
     async def hangup_call(self, call_id: str) -> None:
-        """Explicitly end a live Plivo call."""
+        """Request hangup, retrying once only on ambiguous transport failures."""
         client = self._rest()
-        await asyncio.to_thread(client.calls.delete, call_uuid=call_id)
-        logger.info("Inbound call hangup requested: %s", call_id)
+        try:
+            await asyncio.to_thread(client.calls.delete, call_uuid=call_id)
+        except (Timeout, RequestsConnectionError):
+            # A timeout does not tell us if Plivo already received the request.
+            # DELETE is safe to repeat; do not retry unrelated API errors.
+            logger.warning("[Plivo] Hangup transport failed; retrying once")
+            await asyncio.to_thread(client.calls.delete, call_uuid=call_id)
+        logger.info("[Plivo] Hangup request accepted: %s", call_id)
         
     # ==================================================
     # SECURITY

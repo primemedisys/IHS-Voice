@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, String, Text, false, func, true
+from sqlalchemy import Boolean, Date, DateTime, Integer, String, Text, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -12,7 +12,12 @@ class Patient(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     full_name: Mapped[str] = mapped_column(String(200))
     phone_number: Mapped[str] = mapped_column(String(20), unique=True, index=True)  # E.164
+    location: Mapped[str | None] = mapped_column(String(200), nullable=True)
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Age stated by the caller (or staff) when no DOB is on record. DOB, when added later,
+    # becomes the source of truth and the age is recalculated from it.
+    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    age_recorded_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     
     # rolled-up record, filled when staff approve the caller

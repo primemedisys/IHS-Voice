@@ -19,18 +19,24 @@ BRIEF = {
     "id": 1, "patient_id": 7, "name": "Ramesh Kumar", "phone": "+910000000000",
     "appointment_at": datetime(2035, 12, 10, 11, 0, tzinfo=IST),
     "injury_details": "Right knee injury", "reminder_message": "Bring previous X-ray reports",
-    "language": "en",
+    "language": "en", "expected_age": 42,
 }
 NOTE = "The doctor has asked you to bring your previous X-ray reports and arrive a little early for your consultation."
 
 _REAL_ATTENDANCE = g._interpret_attendance
 _REAL_YES_NO = g._interpret_yes_no
+_REAL_AGE = g._interpret_age
+_REAL_CONFIRM = g._interpret_confirmation
+_REAL_FULL_NAME = g._interpret_full_name
 
 
 def setup(brief=None, record_ok=True, identity="yes", note=NOTE):
     set_reply_language("en")
     g._interpret_attendance = _REAL_ATTENDANCE
     g._interpret_yes_no = _REAL_YES_NO
+    g._interpret_age = _REAL_AGE
+    g._interpret_confirmation = _REAL_CONFIRM
+    g._interpret_full_name = _REAL_FULL_NAME
     saved.clear(); callbacks.clear()
     b = brief or BRIEF
     g.appointment_service.get_brief = lambda _id: b
@@ -53,16 +59,102 @@ def outcomes():
     return [o for o, _ in saved]
 
 
-# ───────────── step 1: identity, then "Can you come?" ─────────────
+def pass_identity(age="42", name_reply="Yes, speaking"):
+    """Walk the full outbound check: name yes -> age -> age read-back yes."""
+    r = run("verify", name_reply)
+    assert r["reminder_stage"] == "age" and "action" not in r
+    r = run("age", age, **{k: r[k] for k in ("verify_attempts", "identity_mismatches") if k in r})
+    assert r["reminder_stage"] == "age_confirm" and "action" not in r
+    assert spoken(r) == f"You are {int(age)} years old, correct?"
+    return run("age_confirm", "Yes", **{
+        k: r[k] for k in ("given_age", "given_name", "verify_attempts", "identity_mismatches") if k in r
+    })
 
-def test_after_identity_the_appointment_line_has_no_name_and_asks_will_you_be_able_to_come():
+
+ATTEND_LINE = ("Thank you. I am calling from Dr. Pushpak Samal's clinic about your "
+               "upcoming appointment on 10 December at 11:00 AM. Will you be able to come?")
+
+
+# ───────────── step 1: identity (name + age), then "Can you come?" ─────────────
+
+def test_after_name_confirm_the_bot_asks_age_without_sharing_details():
     setup()
     r = run("verify", "Yes, speaking")
+    assert r["reminder_stage"] == "age" and "action" not in r
+    assert spoken(r) == "Thank you. Could you also tell me your age?"
+    assert "December" not in spoken(r) and "X-ray" not in spoken(r) and not saved
+
+
+def test_age_is_read_back_once_then_the_appointment_line_has_no_name_and_asks_will_you_be_able_to_come():
+    setup()
+    r = run("age", "42", verify_attempts=0)
+    assert r["reminder_stage"] == "age_confirm" and r["given_age"] == 42
+    assert spoken(r) == "You are 42 years old, correct?" and not saved
+    assert "December" not in spoken(r) and "X-ray" not in spoken(r)
+    r = run("age_confirm", "Yes", given_age=42)
     assert r["reminder_stage"] == "attend" and "action" not in r
-    assert spoken(r) == ("Thank you. I am calling from Dr. Pushpak Samal's clinic about your "
-                         "upcoming appointment on 10 December at 11:00 AM. Will you be able to come?")
+    assert spoken(r) == ATTEND_LINE
     assert "Ramesh" not in spoken(r) and "X-ray" not in spoken(r) and "knee" not in spoken(r).lower()
     assert not saved
+
+
+def test_age_within_one_year_passes_and_two_years_away_does_not():
+    for age in ("41", "42", "43"):
+        setup()
+        assert spoken(pass_identity(age)) == ATTEND_LINE and not saved
+    for age in ("40", "44"):
+        setup()
+        r = pass_identity(age)
+        assert r["reminder_stage"] == "verify_name" and r["identity_mismatches"] == 1
+        assert "December" not in spoken(r) and "X-ray" not in spoken(r) and not saved and "action" not in r
+
+
+def test_second_mismatch_ends_with_callback_offer_and_records_wrong_person():
+    setup()
+    r = run("age_confirm", "Yes", given_age=20, identity_mismatches=1)
+    assert r["action"] == "hangup" and outcomes() == ["wrong_person"]
+    assert "call you back" in spoken(r) and "December" not in spoken(r) and "X-ray" not in spoken(r)
+
+
+def test_retry_after_mismatch_checks_name_and_age_again():
+    setup()
+    r = run("verify_name", "Ramesh Kumar", identity_mismatches=1)
+    assert r["reminder_stage"] == "age" and r["given_name"] == "Ramesh Kumar"
+    r = run("age", "42", given_name="Ramesh Kumar", identity_mismatches=1)
+    r = run("age_confirm", "Yes", **{k: r[k] for k in ("given_age", "given_name", "identity_mismatches")})
+    assert r["reminder_stage"] == "attend" and spoken(r) == ATTEND_LINE
+    # wrong name (even with a matching age) is a second mismatch
+    setup()
+    r = run("verify_name", "Vikram Patel", identity_mismatches=1)
+    r = run("age", "42", **{k: r[k] for k in ("given_name", "identity_mismatches")})
+    r = run("age_confirm", "Yes", **{k: r[k] for k in ("given_age", "given_name", "identity_mismatches")})
+    assert r["action"] == "hangup" and outcomes() == ["wrong_person"] and "December" not in spoken(r)
+
+
+def test_missing_expected_age_never_discloses_details_and_tells_staff():
+    setup(brief={k: v for k, v in BRIEF.items() if k not in ("expected_age", "patient_age")})
+    r = run("verify", "yes")
+    assert r["action"] == "hangup" and not saved and len(callbacks) == 1
+    assert "December" not in spoken(r) and "X-ray" not in spoken(r)
+    assert "age" in callbacks[0]["issue"].lower()
+
+
+def test_unclear_age_is_asked_again_then_ends_safely_with_callback_offer():
+    setup()
+    g._interpret_age = lambda text: None
+    r1 = run("age", "hmm")
+    assert spoken(r1) == "Sorry, could you tell me your age in years?" and r1["verify_attempts"] == 1
+    assert r1["reminder_stage"] == "age" and not saved and not callbacks
+    r2 = run("age", "hmm", verify_attempts=1)
+    assert r2["action"] == "hangup" and "call you back" in spoken(r2) and len(callbacks) == 1 and not saved
+
+
+def test_age_no_lets_the_caller_correct_it_before_sharing_details():
+    setup()
+    r = run("age_confirm", "No, 43", given_age=30)
+    assert r["reminder_stage"] == "age_confirm" and r["given_age"] == 43
+    assert spoken(r) == "You are 43 years old, correct?" and not saved
+    assert "December" not in spoken(r)
 
 
 def test_wrong_person_hears_nothing_private_and_is_retried():
@@ -205,6 +297,9 @@ def test_quick_words_need_no_llm():
     g.get_llm = lambda: (_ for _ in ()).throw(AssertionError("LLM must not be called"))
     assert g._interpret_attendance("Yes") == "attend" and g._interpret_attendance("No") == "cannot_attend"
     assert g._interpret_yes_no("Okay") == "yes" and g._interpret_yes_no("No") == "no"
+    assert g._interpret_age("42") == 42 and g._interpret_age("I am 41 years old") == 41
+    assert g._interpret_age("No, 43") == 43 and g._interpret_age("75") == 75
+    assert g._interpret_confirmation("yes", "q") == "yes" and g._interpret_confirmation("नहीं", "q") == "no"
 
 
 def test_date_question_repeats_details_without_saving_a_decision():
@@ -235,6 +330,11 @@ def test_hindi_and_odia_lines_have_every_key_and_placeholder():
         lines["intro"].format(date="1", time="2")
         lines["repeat_appointment"].format(date="1", time="2")
         lines["goodbye_confirmed"].format()
+        common = g._OUTBOUND_LINES[lang]
+        assert set(common) == set(g._OUTBOUND_LINES["en"])
+        common["unclear"].format(name="x")
+        common["wrong"].format(name="x")
+        common["age_confirm"].format(age=42)
         lines["instruction"].format(text="x")
 
 

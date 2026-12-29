@@ -9,6 +9,7 @@ from app.config import settings
 
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -50,7 +51,7 @@ class Settings(BaseSettings):
     OUTBOUND_RETRY_MINUTES: int = 30        # wait between tries
 
     # ── Reminder window ───────────────────────────────────────────
-    REMINDER_POLL_MINUTES: int = 5          # how often the scheduler checks
+    REMINDER_POLL_MINUTES: int = 2          # how often the scheduler checks
     REMINDER_HOURS_BEFORE: int = 24         # call this many hours before the appointment
     REMINDER_MIN_LEAD_HOURS: int = 2        # never call if the visit is closer than this
     
@@ -69,6 +70,7 @@ class Settings(BaseSettings):
     PLIVO_VALIDATE_SIGNATURE: bool = False  # turn on after your first successful real call
     PLIVO_SPEAK_VOICE: str = ""             # optional, only for the fallback <Speak> line
     PLIVO_SPEAK_LANGUAGE: str = ""          # optional, e.g. en-IN
+    PLIVO_TRANSFER_API_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=60)
 
     # ── Bodhan AI (speech - Paused) ────────────────────────────────────────
     BODHAN_API_BASE_URL: str = "https://api.bodhan.ai/v1"

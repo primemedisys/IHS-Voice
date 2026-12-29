@@ -16,6 +16,17 @@ _LATIN = re.compile(r"[A-Za-z]")
 _SENTENCE_END = re.compile(r"(?<=[.!?।])\s+")
 _ABBREVIATIONS = ("Dr.", "Mr.", "Mrs.", "Ms.", "Prof.", "St.")  # never split after these
 
+# The opening is reusable; the remainder includes a patient name and must never
+# be added to the fixed audio cache.
+APPROVED_GREETING_PARTS = {
+    "en": ("Hello, this is Dr. Pushpak Samal's clinic. I am the AI assistant.",
+           "How may I help you, {name}?"),
+    "hi": ("नमस्ते, यह डॉक्टर पुष्पक सामल का क्लिनिक है। मैं AI सहायक हूँ।",
+           "{name} जी, मैं आपकी कैसे मदद कर सकती हूँ?"),
+    "or": ("ନମସ୍କାର, ଏହା ଡାକ୍ତର ପୁଷ୍ପକ ସାମଲଙ୍କ କ୍ଲିନିକ୍। ମୁଁ AI ସହାୟକ।",
+           "{name}, ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି?"),
+}
+
 
 def detect_language(text: str) -> str:
     """'or' for Odia script, 'hi' for Devanagari, otherwise 'en'."""

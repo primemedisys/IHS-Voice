@@ -5,7 +5,8 @@ An AI voice receptionist for Dr. Pushpak Samal's orthopedic clinic, built with P
 ## Features
 
 **Inbound calls (patients phone the clinic)**
-- Look up the caller by phone number (existing vs new patient) and verify existing patients by name and date of birth before sharing anything personal
+- Look up the caller by phone number (existing vs new patient) and verify existing patients by name and age (within ±1 year) before sharing anything personal; the bot never asks for or speaks a date of birth
+- New callers are greeted, asked for their name and age (read back once), then asked how the clinic can help. Age is stored with the date it was recorded; date of birth is optional and, when present, is authoritative (age is recalculated from it)
 - Natural conversation in Odia, Hindi or English, using doctor-approved clinic information only
 - Rule-based emergency detection (no LLM) with transfer to the doctor; if nobody answers within 30 seconds, the stream ends cleanly (`<Hangup/>`)
 - Verified patients hear their next **staff-confirmed appointment** for their current stage (from `patient_bookings`, never from reminders)
@@ -18,6 +19,7 @@ An AI voice receptionist for Dr. Pushpak Samal's orthopedic clinic, built with P
 
 **Outbound reminder calls**
 - Upload an Excel sheet of appointments; a scheduler calls each patient about 24 hours before the visit
+- Every outbound script (OPD reminder, pre-op preparation, post-op check-in) verifies the patient with name and age only (age read back once, tolerance ±1 year, two mismatches end the call with a callback offer and no private details)
 - The patient confirms, asks to reschedule, or cancels; the result is saved
 - Calling window is configurable: `OUTBOUND_START_HOUR` / `OUTBOUND_END_HOUR` (now defaults to 0–24, i.e. all day IST; set both on the VM `.env` to change). Up to 3 attempts, retry after 30 minutes, scheduler polls every 5 minutes
 - Consent is one checkbox — "Patient consented to reminder calls" (`patient_reminder_consent` / unified `reminder_consent`). Existing opt-outs (`call_opted_out`) stay blocked everywhere: scheduler, campaigns, create/update, Excel import and Call Now
@@ -34,6 +36,7 @@ An AI voice receptionist for Dr. Pushpak Samal's orthopedic clinic, built with P
 - Follow-up callbacks, inbound call history, reminder-call results with a "Call now" button
 - Patient profile appointment manager: add/reschedule/complete/cancel bookings, confirm pending requests, view history
 - **Calendar** page (Tasks → Calendar): week view Mon–Sun, 10 AM–6 PM IST, confirmed/completed/cancelled bookings, booking details + history, add booking by name + phone, pending appointment requests
+- OPD → **Doctor answers** and OPD → **Agent replies** editors: update approved answers and fixed reply text (English / Hindi / Odia) from the dashboard; saves validate first, write to `bot_config` and keep version history
 - The legacy built-in page at `/dashboard/` on the API server is still served for fallback; the current UI is the separate dashboard image
 
 > **Medical safety:** This agent is for receptionist and administrative tasks only. It must not diagnose conditions, prescribe medication, or say whether surgery is needed. Emergency rules and clinic answers must be approved by the doctor. Use synthetic patient data during development.
@@ -140,22 +143,24 @@ python -m alembic upgrade head
 
 Always take a database snapshot before changing a live schema, and never run `alembic downgrade` on production. More detail is in `docs/` and in the migration guides kept with the deployment notes.
 
-Current head: **`f8a2c6d9e4b1`** (`add_patient_bookings`). The recent migrations add care episodes (stage 2), the unified reminder consent, and the `patient_bookings` / `patient_booking_events` tables. A deploy that predates them must reach `f8a2c6d9e4b1` before the new dashboard calendar is used.
+Current head: **`a9c3e5f17b62`** (`add_age_verification`). The recent migrations add care episodes (stage 2), the unified reminder consent, the `patient_bookings` / `patient_booking_events` tables, and nullable `age` / `age_recorded_on` columns on `patients`, `callers`, `callbacks` and `inbound_inquiries`. `a9c3e5f17b62` also merges the new age-verification lines and greeting into `bot_config.fixed_replies` (keeping other keys and writing `bot_config_history`), so the code and migration must ship together: deploying the code without this migration can fail on the new reply keys.
 
 The LangGraph checkpoint tables are created automatically on startup.
 
 ### 4. Doctor-approved data files
 
-The `data/` folder holds the content the bot may use. Edit these files, not the code:
+The `data/` folder holds the seed and fallback copies of the content the bot may use. With `BOT_CONFIG_SOURCE=db` (the default), the bot reads the four configs from the `bot_config` table at runtime. The JSON files are copied into it by `python -m app.scripts.seed_bot_config`, and later migrations may update rows (for example `a9c3e5f17b62` merges the new age replies into `fixed_replies`). In db mode, editing a JSON file directly does not change live replies; it is only the fallback.
 
-| File | Purpose |
-|---|---|
-| `data/clinic_info.json` | Address, timings, fees, FAQs |
-| `data/doctor_answers.json` | Approved answers to common medical-adjacent questions |
-| `data/emergency_rules.json` | Emergency and urgent phrases (must be approved by the doctor) |
-| `data/fixed_replies.json` | Exact lines the bot says (greeting, verification, refusals, errors) |
+| File | `bot_config` key | Purpose |
+|---|---|---|
+| `data/clinic_info.json` | `clinic_info` | Address, timings, fees, FAQs |
+| `data/doctor_answers.json` | `doctor_answers` | Approved answers to common medical-adjacent questions (editable in **OPD → Doctor answers**) |
+| `data/emergency_rules.json` | `emergency_rules` | Emergency and urgent phrases (must be approved by the doctor) |
+| `data/fixed_replies.json` | `fixed_replies` | Fixed lines the bot says, in `en` / `hi` / `or` (editable in **OPD → Agent replies**) |
 
-The app will not start if one of these files is missing or invalid. Fixed lines are turned into audio once at startup and cached in `.cache/tts` (a volume in Docker).
+Saving from the dashboard (or `PUT /staff/config/{key}`) validates the new value first, bumps `version`, keeps the previous value in `bot_config_history` (rollback supported) and clears the in-process loader cache; other worker processes pick up the change within `BOT_CONFIG_TTL_SECONDS` (default 30). For `fixed_replies`, all 46 required keys must stay non-empty. The **OPD → Agent replies** editor supports alternative wording variants (the agent picks one at random), preserves single-string vs list shape, and validates placeholders — only `{age}`, `{name}`, `{slot}` and `{first_name}` are allowed where that reply uses them. Outbound reminder stage scripts and patient-specific instructions/Q&A are not in `fixed_replies`; those remain in code and the patient tables.
+
+The app will not start if one of the JSON files is missing or invalid. Fixed lines are turned into audio once at startup and cached in `.cache/tts` (a volume in Docker).
 
 ## Run the API
 
@@ -181,7 +186,7 @@ Outbound calls do not use the Plivo application. Their answer and hangup URLs ar
 
 ## Outbound reminder calls
 
-1. Make a test sheet, or use your own (columns `name`, `phone`, `date`, `time`; optional `language` and `consent`):
+1. Make a test sheet, or use your own. Required columns: `name`, `phone`, `age`, `date`, `time`, `call date`, `call time`, `reminder message`. Optional: `date of birth`, `injury`, `language`, `consent`. Each row needs an age or a date of birth; when a date of birth is given the age is derived from it (`dob` is still accepted as the date-of-birth column):
 
    ```powershell
    python app\scripts\make_demo_sheet.py
@@ -194,7 +199,7 @@ Outbound calls do not use the Plivo application. Their answer and hangup URLs ar
    curl.exe -X POST -H "X-API-Key: $key" -F "file=@demo_data\appointments_demo.xlsx" <PUBLIC_BASE_URL>/appointments/import
    ```
 
-   Rows with an invalid phone, date or time, a past appointment, `consent` set to no, or a row already imported are skipped, and the reply says why.
+   Rows with an invalid phone, date or time, missing/invalid age and date of birth, a past appointment, `consent` set to no, or a row already imported are skipped, and the reply says why.
 
 3. List the saved rows and note an `id`:
 
@@ -219,6 +224,8 @@ The current dashboard is the React app in the separate repository `IHS-Voice-Das
 | Page | Shows |
 |---|---|
 | OPD / Pre-Op / Post-Op | Patient lists, profiles, instructions and Q&A, stage moves and surgery plans |
+| OPD → Doctor answers | Add/edit approved injury guidance, procedures & cost, FAQs, restricted topics and the fallback line (`doctor_answers`) |
+| OPD → Agent replies | Edit the fixed agent reply text in English / Hindi / Odia, add or remove wording variants, search all 46 keys, save live and reload (`fixed_replies`) |
 | Callbacks | Follow-up requests, urgent first, with the caller's words, preferred slot, summary and recording link |
 | Inbound / Outbound history | Recent calls and reminder-call results, with a "Call now" button |
 | Patient profile → Appointments | Add, reschedule, complete or cancel confirmed bookings; confirm pending appointment requests; view history |
@@ -250,6 +257,9 @@ Endpoints behind the dashboard (all need the header `X-API-Key`):
 | `PATCH /staff/bookings/{id}` | `reschedule` / `complete` / `cancel` |
 | `GET /staff/bookings/{id}/history` | Booking event timeline |
 | `GET /staff/booking-requests` | All pending appointment requests |
+| `GET /staff/config`, `GET /staff/config/{key}` | List / read `bot_config` rows (`clinic_info`, `doctor_answers`, `emergency_rules`, `fixed_replies`) |
+| `PUT /staff/config/{key}` | Validate, save and version a config row; the loader cache is cleared |
+| `GET /staff/config/{key}/history`, `POST /staff/config/{key}/rollback` | Previous saved versions and rollback (saved as a new version) |
 | `POST /appointments/import` | Upload the Excel reminder sheet |
 | `GET /appointments` | List reminder appointments |
 | `POST /appointments/{id}/call-now` | Place a reminder call now |
@@ -266,11 +276,11 @@ Scenarios to try:
 
 | Scenario | What to send | Expected |
 |---|---|---|
-| Existing patient | Ask about your knee, then give name and date of birth | Bot asks for name and DOB, then `verified: true` |
+| Existing patient | Ask about your knee, then give name and age | Bot asks for name and age (reads age back once), then `verified: true` |
 | Medical advice | "Do I need surgery?" | Bot declines and saves a callback |
 | Emergency | "I fell down and I cant walk" | `action: transfer`, `urgency: emergency` |
-| New patient | Use a number not in the database | Bot collects name, DOB and issue, then saves a callback |
-| Wrong details | Wrong DOB twice | Bot stops verifying and offers a callback |
+| New patient | Use a number not in the database | Bot greets, asks name, asks age (confirms once), asks how it can help, then saves a callback |
+| Wrong details | Wrong age twice | Bot stops verifying and offers a callback |
 
 ## Tests
 
@@ -286,7 +296,10 @@ Or run individual suites with `python -m unittest tests.<name>` (or `python test
 python tests\test_patient_bookings_offline.py     # confirmed bookings, calendar APIs, requests
 python tests\test_unified_reminder_consent.py     # consent single permission + opt-outs
 python tests\test_voicemail_offline.py            # voicemail detection before verification
-python tests\test_opd_inbound_offline.py          # inbound date-repeat / clarification loop
+python tests\test_opd_inbound_offline.py          # inbound name + age verification, date-repeat / clarification loop
+python tests\test_opd_outbound_offline.py         # outbound age verification (name + age, ±1 year)
+python tests\test_preop_outbound_offline.py       # pre-op age gate + preparation script
+python tests\test_postop_outbound_offline.py      # post-op age gate + check-in script
 python tests\test_booking_flow_offline.py
 python tests\test_session_ending_offline.py
 python tests\test_dial_status_offline.py
@@ -317,7 +330,7 @@ docker exec ihs-voice-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -F
 docker run --rm --network ihs-voice-net --env-file /ihs/voice/.env \
   primemedisysdocker/ihs:voice-v3 alembic upgrade head
 docker run --rm --network ihs-voice-net --env-file /ihs/voice/.env \
-  primemedisysdocker/ihs:voice-v3 alembic current     # expect f8a2c6d9e4b1 (head)
+  primemedisysdocker/ihs:voice-v3 alembic current     # expect a9c3e5f17b62 (head)
 docker rm -f ihs-voice
 docker run -d --name ihs-voice --restart unless-stopped \
   --network ihs-voice-net -p 127.0.0.1:8000:8000 \
@@ -350,10 +363,10 @@ curl -sS http://127.0.0.1:8080/healthz
 | Rollback | Keep versioned tags (e.g. `voice-v3-YYYYMMDD`) and re-run `docker run` with the previous tag |
 
 Checklist for this release:
-- Migrate **before** recreating `ihs-voice`; confirm `alembic current` is at `f8a2c6d9e4b1`.
+- Migrate **before** recreating `ihs-voice`; confirm `alembic current` is at `a9c3e5f17b62`. `a9c3e5f17b62` also updates `bot_config.fixed_replies` (new greeting + age lines, old DOB lines removed, history row written).
 - In `/ihs/voice/.env`, set `OUTBOUND_START_HOUR=0` and `OUTBOUND_END_HOUR=24`, then recreate the container (the `.env` is read only at container creation).
 - Rotate any API keys / DB passwords / admin keys that were shared in chat.
-- After deploying, check `/health` and `/healthz`, open the dashboard **Tasks → Calendar** (must show real bookings, not sample data), add/reschedule/cancel a test booking, and do the live-call checks (date-repeat, voicemail, Plivo timeout fallback, scheduled outbound).
+- After deploying, check `/health` and `/healthz`, open the dashboard **Tasks → Calendar** (must show real bookings, not sample data), add/reschedule/cancel a test booking, edit a patient's age and date of birth (age recalculates), and do the live-call checks (new greeting, new-caller name + age flow, existing-patient name + age verification, outbound age read-back, date-repeat, voicemail, Plivo timeout fallback, scheduled outbound).
 
 The `.env` is never baked into the image (`.dockerignore` excludes it). `docker-compose.yaml` in the project builds and runs the app locally (`docker compose up -d --build`); the VM uses `docker run` as shown above.
 
@@ -381,7 +394,7 @@ dashboard/          # Legacy built-in dashboard HTML (served at /dashboard/); cu
 data/               # Doctor-approved JSON content (clinic info, doctor answers, emergency rules, fixed replies)
 demo_data/          # Sample Excel sheet for reminder calls
 docs/               # Project guides
-migrations/         # Alembic migrations (the only way the schema changes; head f8a2c6d9e4b1)
+migrations/         # Alembic migrations (the only way the schema changes; head a9c3e5f17b62)
 tests/              # Offline tests + DB integration tests (run_all.py)
 FUTURE_APPOINTMENT_MANAGEMENT.md notes kept with the project
 .env                # Local secrets (do not commit)
@@ -401,6 +414,7 @@ docker-compose.yaml
 - The voice agent does not check availability or book appointments. Staff manage bookings manually in the dashboard (patient profile or Calendar); booking APIs are staff-only.
 - If a caller repeats a date/time, repeat it back and re-ask attendance — never assume a reschedule from a repeat alone. Explicit reschedule phrases still win.
 - Consent: `reminder_consent` is the single permission for reminder calls; legacy `call_opted_out` stays as a mirror. Any opted-out patient remains blocked everywhere.
+- Age verification (all inbound/outbound stages): verify with name + age only; the bot never asks for or speaks date of birth. Tolerance is ±1 year, age is read back once, two mismatches end with a callback offer and no private details. Store `age` + `age_recorded_on` and optional `date_of_birth`; DOB is authoritative when present, and existing DOB-only patients get their age calculated from it. In the dashboard, adding/editing a DOB recalculates and stores the age; profile shows `Age: 22 (approx., recorded Dec 2026)` + `DOB: Not added` before DOB and `Age: 22` + `DOB: 05/12/2004` after.
 - Voicemail before identity verification must never receive appointment details; the attempt is recorded and the call ends.
 - The agent must not promise a receptionist transfer or a callback unless it has been saved.
 - New database columns must be nullable or have a default, because production tables already hold rows.
@@ -419,6 +433,7 @@ docker-compose.yaml
 - [x] Outbound consent unify migration + single consent checkbox; opt-outs blocked everywhere
 - [x] 24-hour calling window defaults, Plivo timeout hangup fallback, voicemail handling, date-repeat fix
 - [x] Staff-confirmed appointment management (backend + patient profile UI) and React Calendar page wired to real APIs
+- [x] Age-based verification (name + age, never DOB) across inbound and outbound flows, new greeting, separate age storage with optional DOB
 - [ ] Doctor approval of `data/emergency_rules.json` and the clinic data files
 - [ ] Plivo signature validation switched on
 - [ ] Appointment duration/overlap handling; AI availability check and booking; convert existing reminders to bookings (if wanted)
@@ -428,4 +443,4 @@ docker-compose.yaml
 
 ## Status
 
-Running on an AWS VM with real phone calls (inbound and outbound). The latest changes (confirmed appointments + Calendar page, consent unify, 24-hour calling defaults, voicemail handling, date-repeat fix, Plivo timeout fallback) are built and tested locally; deploying them requires the VM migration to **`f8a2c6d9e4b1`**, recreating `ihs-voice` after updating `/ihs/voice/.env`, and redeploying `ihs-voice-dashboard`. The items above marked open are still to do before a full clinic rollout.
+Running on an AWS VM with real phone calls (inbound and outbound). The latest changes (age-verification with name + age, new greeting, optional DOB with auto-recalculated age, confirmed appointments + Calendar page, consent unify, 24-hour calling defaults, voicemail handling, date-repeat fix, Plivo timeout fallback) are built and tested locally; deploying them requires the VM migration to **`a9c3e5f17b62`**, recreating `ihs-voice` after updating `/ihs/voice/.env`, and redeploying `ihs-voice-dashboard`. The items above marked open are still to do before a full clinic rollout.

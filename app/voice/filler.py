@@ -44,6 +44,8 @@ def pick_filler(kind: str, lang: str, used: set[str]) -> str | None:
     """A line of this kind in the caller's language that this call has not used yet."""
     value = load_replies().get(f"filler_{kind}", {})
     lines = value.get(lang) or value.get("en") or []
+    if isinstance(lines, str):
+        lines = [lines]
     fresh = [line for line in lines if line not in used]
     if not fresh:
         return None

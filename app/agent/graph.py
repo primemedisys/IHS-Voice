@@ -4,14 +4,18 @@ app/agent/graph.py
 Inbound call graph: emergency check, identity, then conversation.
 """
 
+import re
+
 from langchain_core.messages import AIMessage, ToolMessage # type: ignore
 from langgraph.graph import END, START, StateGraph # type: ignore
 from langgraph.prebuilt import ToolNode, tools_condition # type: ignore
 
 from app.agent.booking import flow
 from app.agent.booking.nodes import booking_flow, offer_booking
-from app.agent.identity.nodes import collect_new_identity, verify_existing_identity
-from app.agent.shared.loader import pick_reply
+from app.agent.identity.nodes import collect_existing_location, collect_new_identity, verify_existing_identity
+from app.agent.shared.loader import current_language, load_clinic, pick_reply
+from app.agent.shared.clinic_questions import is_clinic_address_only
+from app.agent.shared.closing import is_standalone_closing
 from app.agent.intake.nodes import (
     MAX_VERIFY_ATTEMPTS,
     _last_user_text,
@@ -24,6 +28,7 @@ from app.agent.state import CallState
 from app.domain import stages as S
 from app.services.shared import stages as stage_service
 from app.agent.intake.tools import TOOLS
+from app.agent.intake.fast_questions import ask_missing_intake, fast_question_field
 
 
 # ==================================================
@@ -45,7 +50,7 @@ def verification_locked(state: CallState) -> dict:
 # ==================================================
 
 def start_verification(state: CallState) -> dict:
-    """Phone-matched caller asked for private info: ask for their name, then DOB."""
+    """Phone-matched caller asked for private info: ask for their name, then age."""
     return {
         "verify_requested": True,
         "identity_status": "pending",
@@ -84,6 +89,24 @@ def finish_call(state: CallState) -> dict:
     }
 
 
+def answer_clinic_address(state: CallState) -> dict:
+    """Answer an unambiguous public address question from active clinic config."""
+    address = load_clinic().get("address")
+    if not isinstance(address, str) or not address.strip():
+        return {"messages": [AIMessage(pick_reply("not_understood"))]}
+    templates = {
+        "en": "The clinic address is: {address}.",
+        "hi": "क्लिनिक का पता है: {address}।",
+        "or": "କ୍ଲିନିକ୍ ଠିକଣା ହେଲା: {address}।",
+    }
+    return {"messages": [AIMessage(templates.get(current_language(), templates["en"]).format(address=address.strip()))]}
+
+
+def greet_again(state: CallState) -> dict:
+    """Respond to a greeting without asking the model to choose a language."""
+    return {"messages": [AIMessage(pick_reply("ask_how_help"))]}
+
+
 def route_after_urgency(state: CallState) -> str:
     """Emergency first, followed by the appropriate identity path."""
     if state.get("turn_level") == "emergency":
@@ -112,11 +135,23 @@ def route_after_urgency(state: CallState) -> str:
         if state.get("identity_stage") != "complete":
             return "collect_new_identity"
 
-    if (
-        state.get("phase") not in flow.BOOKING_PHASES
-        and _is_call_closing(_last_user_text(state))
-    ):
-        return "finish_call"
+    if state.get("is_verified") and state.get("location_pending"):
+        return "collect_existing_location"
+
+    if state.get("phase") not in flow.BOOKING_PHASES:
+        text = _last_user_text(state)
+        if _is_call_closing(text):
+            # "Nothing else" can answer a treatment question, rather than end
+            # the call. Let intake save it unless there is an explicit goodbye.
+            if not (_treatment_question_pending(state) and not _explicit_goodbye(text)):
+                return "finish_call"
+
+    if state.get("phase") not in flow.BOOKING_PHASES:
+        text = _last_user_text(state)
+        if is_clinic_address_only(text):
+            return "answer_clinic_address"
+        if text.strip().casefold().strip(" .!?।") in {"hello", "hi"}:
+            return "greet_again"
 
     return route_conversation(state)
 
@@ -129,8 +164,8 @@ def route_conversation(state: CallState) -> str:
 
 
 def route_after_new_identity(state: CallState) -> str:
-    if state.get("identity_stage") == "complete":
-        return route_conversation(state)
+    # The identity node already spoke the fixed line for this turn ('ask how I may help'
+    # after confirmation). Never let the LLM answer the confirmation word in the same turn.
     return END
 
 
@@ -145,23 +180,28 @@ def _in_surgical_stage(state: CallState) -> bool:
         return False
 
 
-# Any caller saying they are done closes the call at once (OPD, pre-op and post-op alike), unless a
-# booking question is still open (the booking flow handles "no" itself). Code decides this, not the LLM.
-_CLOSING_PHRASES = (
-    # English
-    "that's all", "thats all", "that is all", "nothing else", "nothing more", "no more questions",
-    "i'm done", "im done", "i am done", "bye", "goodbye", "good bye",
-    # Hindi
-    "बस इतना ही", "बस इतना", "और कुछ नहीं", "कुछ नहीं चाहिए", "अब कुछ नहीं", "और कोई सवाल नहीं", "अलविदा",
-    # Odia
-    "ଆଉ କିଛି ନାହିଁ", "ଆଉ କିଛି ଦରକାର ନାହିଁ", "ଦରକାର ନାହିଁ", "ବସ୍ ସେତିକି", "ସେତିକି ଥିଲା", "ସେତିକି",
-    "ଆଉ ପ୍ରଶ୍ନ ନାହିଁ", "ବିଦାୟ",
+def _is_call_closing(text: str) -> bool:
+    return is_standalone_closing(text)
+
+
+_TREATMENT_QUESTION = re.compile(
+    r"\b(?:treatment|medicine|medication|x[\s-]?ray|bandage|plaster)\b|"
+    r"ଚିକିତ୍ସା|ଔଷଧ|ଏକ୍ସ.?ରେ|ଦବା|इलाज|दवा|एक्स.?रे",
+    re.IGNORECASE,
 )
 
 
-def _is_call_closing(text: str) -> bool:
-    low = " ".join((text or "").casefold().replace("’", "'").split())
-    return bool(low) and any(phrase in low for phrase in _CLOSING_PHRASES)
+def _treatment_question_pending(state: CallState) -> bool:
+    for message in reversed(state.get("messages") or []):
+        if isinstance(message, AIMessage) and not getattr(message, "tool_calls", None):
+            text = message.content if isinstance(message.content, str) else ""
+            return "?" in text and bool(_TREATMENT_QUESTION.search(text))
+    return False
+
+
+def _explicit_goodbye(text: str) -> bool:
+    words = set(re.sub(r"[.,!।;:]+", " ", (text or "").casefold()).split())
+    return bool(words & {"bye", "goodbye", "ବିଦାୟ", "अलविदा"})
 
 
 def route_after_assistant(state: CallState) -> str:
@@ -191,6 +231,10 @@ def route_after_tools(state: CallState) -> str:
                 return "connect_assistant" if str(message.content).startswith("Connecting") else "assistant"
             if name == "request_callback" and "Intake complete" in str(message.content):
                 return "offer_booking"
+            if (name == "request_callback"
+                    and state.get("intake_turns", 0) < flow.MAX_INTAKE_TURNS
+                    and fast_question_field(state, log_reason=True)):
+                return "ask_missing_intake"
             continue
         if isinstance(message, AIMessage):
             break
@@ -209,14 +253,18 @@ def build_graph(checkpointer):
     builder.add_node("escalate", escalate)
     builder.add_node("verify_existing_identity", verify_existing_identity)
     builder.add_node("collect_new_identity", collect_new_identity)
+    builder.add_node("collect_existing_location", collect_existing_location)
     builder.add_node("verification_locked", verification_locked)
     builder.add_node("assistant", assistant)
     builder.add_node("tools", ToolNode(TOOLS))
+    builder.add_node("ask_missing_intake", ask_missing_intake)
     builder.add_node("offer_booking", offer_booking)
     builder.add_node("booking_flow", booking_flow)
     builder.add_node("start_verification", start_verification)
     builder.add_node("connect_assistant", connect_assistant)
     builder.add_node("finish_call", finish_call)
+    builder.add_node("answer_clinic_address", answer_clinic_address)
+    builder.add_node("greet_again", greet_again)
 
     builder.add_edge(START, "lookup_patient")
     builder.add_edge("lookup_patient", "urgency_check")
@@ -227,19 +275,23 @@ def build_graph(checkpointer):
             "escalate",
             "verify_existing_identity",
             "collect_new_identity",
+            "collect_existing_location",
             "verification_locked",
             "assistant",
             "booking_flow",
             "finish_call",
+            "answer_clinic_address",
+            "greet_again",
         ],
     )
     builder.add_edge("escalate", END)
     builder.add_edge("verify_existing_identity", END)
+    builder.add_edge("collect_existing_location", "assistant")
     builder.add_edge("verification_locked", END)
     builder.add_conditional_edges(
         "collect_new_identity",
         route_after_new_identity,
-        ["assistant", "booking_flow", END],
+        [END],
     )
 
     builder.add_conditional_edges(
@@ -250,11 +302,14 @@ def build_graph(checkpointer):
     builder.add_conditional_edges(
         "tools",
         route_after_tools,
-        ["assistant", "offer_booking", "start_verification", "connect_assistant"],
+        ["assistant", "offer_booking", "start_verification", "connect_assistant", "ask_missing_intake"],
     )
+    builder.add_edge("ask_missing_intake", END)
     builder.add_edge("start_verification", END)
     builder.add_edge("connect_assistant", END)
     builder.add_edge("finish_call", END)
+    builder.add_edge("answer_clinic_address", END)
+    builder.add_edge("greet_again", END)
     builder.add_edge("offer_booking", END)
     builder.add_edge("booking_flow", END)
 

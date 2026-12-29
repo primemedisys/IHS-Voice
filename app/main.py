@@ -28,7 +28,7 @@ from app.agent.graph import build_graph
 from app.agent.reminders.graph import build_reminder_graph
 from app.services.outbound import scheduler as reminder_scheduler
 from app.agent.shared.loader import validate_data_files
-from app.speech.factory import close_speech_clients, missing_speech_settings, prewarm_fixed_lines
+from app.speech.factory import close_speech_clients, maintain_fixed_prewarm, missing_speech_settings
 
 
 from app.config import settings
@@ -114,7 +114,7 @@ async def lifespan(app: FastAPI):
             logger.warning("⚠️ Speech settings still empty: %s", ", ".join(speech_missing))
         else:
             logger.info("✅ Speech: STT=%s | TTS=%s | default language=%s", settings.STT_PROVIDER, settings.TTS_PROVIDER, settings.DEFAULT_LANGUAGE)
-            app.state.prewarm_task = asyncio.create_task(prewarm_fixed_lines())  # background, saved on disk
+            app.state.prewarm_task = asyncio.create_task(maintain_fixed_prewarm())
 
     except Exception as e:
         logger.exception("❌ Startup failed: %s", e)
@@ -127,6 +127,10 @@ async def lifespan(app: FastAPI):
 
     # Shutdown: close everything we opened
     reminder_scheduler.stop()
+    prewarm_task = getattr(app.state, "prewarm_task", None)
+    if prewarm_task:
+        prewarm_task.cancel()
+        await asyncio.gather(prewarm_task, return_exceptions=True)
     checkpoint_pool.close()
     await close_speech_clients()
     await close_db()

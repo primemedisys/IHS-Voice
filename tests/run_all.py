@@ -15,6 +15,9 @@ HERE = Path(__file__).resolve().parent
 PY = sys.executable
 
 OFFLINE = [
+    "test_plan1_offline.py",
+    "test_opd_visits_offline.py",
+    "test_scheduler_interval_offline.py",
     "test_booking_flow_offline.py",
     "test_doctor_answers_offline.py",
     "test_session_ending_offline.py",

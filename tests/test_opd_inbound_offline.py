@@ -165,6 +165,187 @@ def test_connect_assistant_transfers_when_open_and_takes_a_callback_slot_when_cl
     assert "action" not in r and r["phase"] == graph.flow.PHASE_SLOT
 
 
+# ───────────── age verification (name + age, never DOB) ─────────────
+
+from contextlib import contextmanager  # noqa: E402
+from datetime import date  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from app.agent.identity.lookup import IdentityTurn  # noqa: E402
+from app.services.shared import patients as patient_service  # noqa: E402
+
+_REAL_EXTRACT = identity_nodes.extract_identity_turn
+_REAL_SESSION = identity_nodes.get_session
+_REAL_VERIFIED_LINE = identity_nodes._verified_line
+
+
+class _FakeDB:
+    def __init__(self, patient):
+        self.patient = patient
+
+    def get(self, model, pk):
+        return self.patient
+
+
+@contextmanager
+def _fake_session(patient):
+    yield _FakeDB(patient)
+
+
+def _age_setup(patient=None, name_from_text=True):
+    set_reply_language("en")
+    identity_nodes._verified_line = lambda pid, first: None
+    identity_nodes.get_session = lambda: _fake_session(patient)
+    identity_nodes.extract_identity_turn = (
+        (lambda text, stage: IdentityTurn(full_name=text)) if name_from_text
+        else (lambda text, stage: IdentityTurn())
+    )
+
+
+def _run_identity(node, text, stage, **extra):
+    state = {"messages": [HumanMessage(text)], "identity_stage": stage, "patient_id": 1, **extra}
+    return node(state)
+
+
+def test_new_greeting_is_exact_and_never_mentions_recording_or_dob():
+    from app.agent.shared.loader import pick_reply
+    set_reply_language("en")
+    assert pick_reply("greeting") == (
+        "Hello, welcome to Dr. Pushpak Samal's clinic. I'm the clinic assistant. "
+        "May I have your name, please?")
+    assert "record" not in pick_reply("greeting").lower()
+    replies = __import__("json").loads(
+        (Path(__file__).resolve().parents[1] / "data" / "fixed_replies.json").read_text(encoding="utf-8"))
+    for key in ("greeting", "new_ask_age", "verify_ask_age", "confirm_age", "ask_how_help", "age_retry"):
+        assert set(replies[key]) >= {"en", "hi", "or"}, key
+    for old in ("verify_ask_dob", "new_ask_dob", "ask_dob"):
+        assert old not in replies
+
+
+def test_new_caller_confirms_identity_then_provides_location():
+    _age_setup()
+    try:
+        r = _run_identity(identity_nodes.collect_new_identity, "Ramesh Kumar", "new_name")
+        assert r["identity_stage"] == "new_age" and r["given_name"] == "Ramesh Kumar"
+        assert r["messages"][0].content == "Thank you. Could you please tell me your age?"
+        r = _run_identity(identity_nodes.collect_new_identity, "22", r["identity_stage"],
+                          given_name=r["given_name"])
+        assert r["identity_stage"] == "new_confirm_age" and r["given_age"] == 22
+        assert r["messages"][0].content == "Your name is Ramesh Kumar and you are 22 years old, right?"
+        assert r["messages"][0].content.lower().count("birth") == 0
+        r = _run_identity(identity_nodes.collect_new_identity, "yes", r["identity_stage"],
+                          given_name=r["given_name"], given_age=r["given_age"])
+        assert r["identity_stage"] == "new_location" and r["identity_status"] == "not_required"
+        assert r["patient_name"] == "Ramesh Kumar" and r["given_age"] == 22
+        assert r["age_recorded_on"] == date.today().isoformat()
+        assert r["messages"][0].content == "Where are you calling from?"
+        from unittest.mock import patch
+        from app.agent.identity.lookup import LocationTurn
+        with patch.object(identity_nodes, "extract_location_turn", return_value=LocationTurn(location="Nayapali")):
+            r = _run_identity(identity_nodes.collect_new_identity, "Nayapali", "new_location")
+        assert r["identity_stage"] == "complete" and r["location"] == "Nayapali"
+        assert r["messages"][0].content == "How may I help you today?"
+    finally:
+        identity_nodes.extract_identity_turn = _REAL_EXTRACT
+        identity_nodes.get_session = _REAL_SESSION
+        identity_nodes._verified_line = _REAL_VERIFIED_LINE
+
+
+def test_new_caller_saying_no_to_age_read_back_is_asked_again():
+    _age_setup()
+    try:
+        r = _run_identity(identity_nodes.collect_new_identity, "no", "new_confirm_age",
+                          given_name="Ramesh Kumar", given_age=22)
+        assert r["identity_stage"] == "new_confirm_age" and r["messages"][0].content == (
+            "What is your correct full name or age?")
+    finally:
+        identity_nodes.extract_identity_turn = _REAL_EXTRACT
+
+
+def test_existing_patient_with_only_dob_is_verified_by_name_and_age_within_one_year():
+    dob_only = SimpleNamespace(full_name="Ramesh Kumar", date_of_birth=date(2004, 12, 5),
+                               age=None, age_recorded_on=None)
+    today = date.today()
+    expected = patient_service.age_from_dob(dob_only.date_of_birth, today)
+    for delta in (-1, 0, 1):
+        _age_setup(dob_only)
+        try:
+            r = _run_identity(identity_nodes.verify_existing_identity, "yes", "confirm_name")
+            assert r["identity_stage"] == "verify_name" and r["messages"][0].content == (
+                "For verification, could you please tell me your full name?")
+            r = _run_identity(identity_nodes.verify_existing_identity, "Ramesh Kumar", r["identity_stage"])
+            assert r["identity_stage"] == "verify_age" and r["messages"][0].content == (
+                "Thank you. Could you also tell me your age?")
+            r = _run_identity(identity_nodes.verify_existing_identity, str(expected + delta), r["identity_stage"],
+                              given_name="Ramesh Kumar")
+            assert r["identity_stage"] == "verify_confirm_age"
+            assert r["messages"][0].content == f"You are {expected + delta} years old, correct?"
+            r = _run_identity(identity_nodes.verify_existing_identity, "yes", r["identity_stage"],
+                              given_name="Ramesh Kumar", given_age=expected + delta)
+            assert r["is_verified"] is True and r["identity_status"] == "verified"
+            assert "Ramesh" in r["messages"][0].content
+        finally:
+            identity_nodes.extract_identity_turn = _REAL_EXTRACT
+            identity_nodes.get_session = _REAL_SESSION
+            identity_nodes._verified_line = _REAL_VERIFIED_LINE
+
+
+def test_existing_patient_age_recorded_without_dob_uses_effective_age():
+    approx = SimpleNamespace(full_name="Ramesh Kumar", date_of_birth=None,
+                             age=30, age_recorded_on=date(2025, 1, 1))
+    expected = patient_service.effective_age(approx, date(2026, 12, 23))
+    assert expected == 31
+    assert patient_service.verify(approx, "Ramesh Kumar", 31)
+    assert patient_service.verify(approx, "Ramesh Kumar", 30)       # ±1
+    assert not patient_service.verify(approx, "Ramesh Kumar", 29)
+
+
+def test_two_age_mismatches_lock_verification_with_no_private_details():
+    dob_only = SimpleNamespace(full_name="Ramesh Kumar", date_of_birth=date(2004, 12, 5),
+                               age=None, age_recorded_on=None)
+    expected = patient_service.age_from_dob(dob_only.date_of_birth, date.today())
+    _age_setup(dob_only)
+    try:
+        r = _run_identity(identity_nodes.verify_existing_identity, "yes", "confirm_name")
+        r = _run_identity(identity_nodes.verify_existing_identity, "Ramesh Kumar", "verify_name",
+                          name_confirmed=True, given_name="Ramesh Kumar")
+        r = _run_identity(identity_nodes.verify_existing_identity, str(expected + 5), "verify_age",
+                          given_name="Ramesh Kumar")
+        r = _run_identity(identity_nodes.verify_existing_identity, "yes", "verify_confirm_age",
+                          given_name="Ramesh Kumar", given_age=expected + 5)
+        assert r["identity_status"] == "pending" and r["verify_attempts"] == 1
+        assert r["identity_stage"] == "verify_name" and "date of birth" not in r["messages"][0].content.lower()
+        assert "name and age" in r["messages"][0].content.lower()
+        r = _run_identity(identity_nodes.verify_existing_identity, "Ramesh Kumar", "verify_name",
+                          name_confirmed=True, verify_attempts=1)
+        r = _run_identity(identity_nodes.verify_existing_identity, str(expected - 5), "verify_age",
+                          given_name="Ramesh Kumar", verify_attempts=1)
+        r = _run_identity(identity_nodes.verify_existing_identity, "yes", "verify_confirm_age",
+                          given_name="Ramesh Kumar", given_age=expected - 5, verify_attempts=1)
+        assert r["identity_status"] == "failed" and r["verify_attempts"] == 2
+        assert "is_verified" not in r
+        text = r["messages"][0].content.lower()
+        assert "date of birth" not in text and "recorded_on" not in text
+    finally:
+        identity_nodes.extract_identity_turn = _REAL_EXTRACT
+        identity_nodes.get_session = _REAL_SESSION
+        identity_nodes._verified_line = _REAL_VERIFIED_LINE
+
+
+def test_patient_service_age_helpers():
+    dob = date(2004, 12, 5)
+    assert patient_service.age_from_dob(dob, date(2026, 12, 4)) == 21
+    assert patient_service.age_from_dob(dob, date(2026, 12, 5)) == 22
+    p = SimpleNamespace(full_name="A B", date_of_birth=dob, age=None, age_recorded_on=None)
+    assert patient_service.effective_age(p, date(2026, 12, 23)) == 22
+    patient_service.sync_age_from_dob(p, date(2026, 12, 23))
+    assert p.age == 22 and p.age_recorded_on == date(2026, 12, 23)
+    q = SimpleNamespace(full_name="A B", date_of_birth=None, age=None, age_recorded_on=None)
+    patient_service.capture_age(q, 40, date(2026, 12, 23))
+    assert q.age == 40 and q.date_of_birth is None
+    assert patient_service.verify(q, "A B", 41) and not patient_service.verify(q, "A B", 42)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

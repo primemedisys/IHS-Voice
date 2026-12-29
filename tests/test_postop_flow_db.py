@@ -204,6 +204,17 @@ def _turn(state: dict, text: str, config: dict) -> dict:
     return {**state, **g.reminder_assistant({**state, "messages": [HumanMessage(text)]}, config)}
 
 
+def _pass_identity(state: dict, config: dict) -> dict:
+    """Name confirm -> age -> age confirm, the shared outbound age gate."""
+    state = _turn(state, "yes", config)                                  # name confirmed
+    assert state["reminder_stage"] == "age", state
+    # DOB 1990-01-01 -> age today (January 1 birthday has always passed)
+    state = _turn(state, str(date.today().year - 1990), config)
+    assert state["reminder_stage"] == "age_confirm", state
+    state = _turn(state, "yes", config)                                  # age read back, confirmed
+    return state
+
+
 def t_an_urgent_post_op_report_is_saved_and_becomes_an_urgent_clinic_task():
     pid, _, _ = _ready_post_op(PHONES[0])
     appt = _calling_post_op(PHONES[0], pid)
@@ -213,7 +224,7 @@ def t_an_urgent_post_op_report_is_saved_and_becomes_an_urgent_clinic_task():
     g.notify_doctor = lambda message, level="info": (alerts.append((message, level)) or True)
     try:
         state = {"messages": [HumanMessage("yes")]}
-        state = _turn(state, "yes", config)                              # identity
+        state = _pass_identity(state, config)
         assert state["reminder_stage"] == "checkin" and "action" not in state
 
         state = _turn(state, "I have heavy bleeding", config)            # urgent English words, no model
@@ -254,7 +265,7 @@ def t_a_routine_concern_keeps_the_report_and_the_patients_exact_words():
     postop._concern_urgency = lambda text, language, on_error="routine": "routine"
     try:
         state = {"messages": [HumanMessage("yes")]}
-        state = _turn(state, "yes", config)                              # identity
+        state = _pass_identity(state, config)
         assert state["reminder_stage"] == "checkin"
 
         state = _turn(state, "I feel fine, mild pain when walking", config)

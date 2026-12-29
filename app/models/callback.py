@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -16,6 +16,8 @@ class Callback(Base):
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     phone: Mapped[str] = mapped_column(String(20))
     date_of_birth: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    age_recorded_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     issue: Mapped[str] = mapped_column(Text)
     urgency: Mapped[str] = mapped_column(String(20))                 # routine / urgent / emergency
     status: Mapped[str] = mapped_column(String(20), default="pending")  # pending / done

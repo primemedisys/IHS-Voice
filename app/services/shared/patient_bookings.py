@@ -10,6 +10,7 @@ from app.domain import stages as S
 from app.models.appointment import Appointment
 from app.models.callback import Callback
 from app.models.caller import Caller
+from app.models.inbound_inquiry import InboundInquiry
 from app.models.patient import Patient
 from app.models.patient_booking import PatientBooking, PatientBookingEvent
 from app.services.shared.patients import normalize_phone
@@ -82,13 +83,39 @@ def list_requests(patient_id: int) -> list[dict]:
             raise BookingError("Patient not found.", 404)
         return [{
             "id": row.id, "preferred_slot": row.preferred_slot,
+            "preferred_slot_en": _preferred_slot_en(inquiry),
             "created_at": row.created_at.isoformat() if row.created_at else None,
-        } for row in db.scalars(select(Callback).outerjoin(Caller, Callback.caller_id == Caller.id).where(
+        } for row, inquiry in db.execute(select(Callback, InboundInquiry)
+        .outerjoin(Caller, Callback.caller_id == Caller.id)
+        .outerjoin(InboundInquiry, Callback.call_id == InboundInquiry.call_id).where(
             or_(Caller.patient_id == patient_id,
                 and_(Caller.patient_id.is_(None), Callback.phone == patient.phone_number)),
             Callback.reason == "appointment_request",
             Callback.status == "pending",
-        ).order_by(Callback.created_at.desc(), Callback.id.desc()).limit(100))]
+        ).order_by(Callback.created_at.desc(), Callback.id.desc()).limit(100)).all()]
+
+
+def _preferred_slot_en(inquiry: InboundInquiry | None) -> str | None:
+    """Format only the date/time actually stored for this request."""
+    if inquiry is None:
+        return None
+    from app.agent.booking.flow import BUCKETS, Slot, describe_slot
+
+    value = inquiry.preferred_time
+    hhmm = None
+    bucket = None
+    if value in BUCKETS:
+        bucket = value
+    elif value:
+        try:
+            hour, minute = value.split(":")
+            if len(hour) == 2 and len(minute) == 2 and 0 <= int(hour) < 24 and 0 <= int(minute) < 60:
+                hhmm = value
+        except (ValueError, AttributeError):
+            pass
+        if hhmm is None:
+            return None
+    return describe_slot(Slot(day=inquiry.preferred_date, hhmm=hhmm, bucket=bucket), "en") or None
 
 
 def _insert_booking(db, patient: Patient, when: datetime, stage: str | None, actor: str | None,
@@ -158,6 +185,12 @@ def list_pending_requests() -> list[dict]:
         callbacks = list(db.scalars(select(Callback).where(
             Callback.reason == "appointment_request", Callback.status == "pending",
         ).order_by(Callback.created_at.desc(), Callback.id.desc()).limit(200)))
+        call_ids = {row.call_id for row in callbacks if row.call_id}
+        inquiries = {
+            inquiry.call_id: inquiry for inquiry in db.scalars(
+                select(InboundInquiry).where(InboundInquiry.call_id.in_(call_ids))
+            )
+        } if call_ids else {}
         out = []
         for row in callbacks:
             caller = db.get(Caller, row.caller_id) if row.caller_id else None
@@ -168,6 +201,7 @@ def list_pending_requests() -> list[dict]:
                 "name": (patient.full_name if patient else None) or (caller.name if caller else None) or row.name,
                 "phone": patient.phone_number if patient else row.phone,
                 "preferred_slot": row.preferred_slot,
+                "preferred_slot_en": _preferred_slot_en(inquiries.get(row.call_id)),
                 "created_at": row.created_at.isoformat() if row.created_at else None,
                 "patient_id": patient.id if patient else None,
             })

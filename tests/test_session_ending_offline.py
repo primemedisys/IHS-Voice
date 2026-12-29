@@ -76,7 +76,10 @@ def make(**kw):
 def patch_db():
     sess.save_snapshot = lambda *a, **k: True
     sess.mark_transfer_not_started = lambda *a, **k: True
+    sess.mark_transfer_unknown = lambda *a, **k: "unknown"
     sess.finish_receptionist_attempt = lambda *a, **k: True
+    sess.callers_service.find_caller_id = lambda *a, **k: None
+    sess.transcript_service.max_seq = lambda *a, **k: 0
 
 
 async def t_end_hangs_up():
@@ -146,9 +149,10 @@ async def t_transfer_ok_closes_stream():
 
 async def t_transfer_failure_resumes_booking():
     s = make(fail_transfer=True)
+    s.lang = "en"
     s._last_inbound_state = {"phase": flow.PHASE_TRANSFERRING}
     await s._connect_receptionist("m1")
-    assert s._spoken and "not available" in s._spoken[0], s._spoken
+    assert s._spoken and "could not confirm" in s._spoken[0].lower(), s._spoken
     assert s.graph.updates and s.graph.updates[0][0]["phase"] == flow.PHASE_SLOT
     assert not s._ending and not s._transferred
     s._cancel_silence_timer()
