@@ -7,6 +7,7 @@ from app.database import get_session
 from app.models.callback import Callback
 from app.models.inbound_inquiry import InboundInquiry
 from app.services.inbound.inquiries import upsert_inquiry
+from app.services.shared.callers import set_identity
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,10 @@ def save_snapshot(
         "name": state.get("given_name") if caller_type == "new" else (
             state.get("patient_name") if verified else None
         ),
+        "location": state.get("location") if caller_type == "new" else None,
         "date_of_birth": state.get("given_dob") if caller_type == "new" else None,
+        "age": state.get("given_age") if caller_type == "new" else None,
+        "age_recorded_on": state.get("age_recorded_on") if caller_type == "new" else None,
         "identity_status": state.get("identity_status"),
         "condition": state.get("condition"),
         "symptoms": state.get("symptoms"),
@@ -59,8 +63,15 @@ def save_snapshot(
     if lines:
         info["summary"] = "Caller statements:\n" + "\n".join(lines)
 
+    # info.update(fields)
+    # return upsert_inquiry(call_id, phone, **info)
+    
     info.update(fields)
-    return upsert_inquiry(call_id, phone, **info)
+    saved = upsert_inquiry(call_id, phone, **info)
+    set_identity(phone, info.get("name"), info.get("date_of_birth"),
+                 age=info.get("age"), age_recorded_on=info.get("age_recorded_on"),
+                 location=info.get("location"))   # keep the person's latest identity
+    return saved
 
 
 # ==================================================
@@ -74,6 +85,48 @@ def mark_transfer_not_started(call_id: str) -> bool:
         transfer_status="not_started",
         outcome="needs_followup",
     )
+
+
+def mark_transfer_unknown(call_id: str) -> str | None:
+    """Record an ambiguous handoff without overwriting a confirmed provider result."""
+    if not call_id:
+        return None
+    try:
+        with get_session() as db:
+            inquiry = db.scalar(
+                select(InboundInquiry).where(InboundInquiry.call_id == call_id).with_for_update()
+            )
+            if not inquiry:
+                logger.error("No inquiry available for uncertain receptionist transfer")
+                return None
+            if inquiry.transfer_status in ("connected", "failed", "not_started"):
+                return inquiry.transfer_status
+            inquiry.transfer_status = "unknown"
+            inquiry.outcome = "needs_followup"
+            task = db.scalar(
+                select(Callback).where(
+                    Callback.call_id == call_id,
+                    Callback.status == "pending",
+                    Callback.reason == "transfer_unknown",
+                ).limit(1)
+            )
+            if not task:
+                db.add(Callback(
+                    call_id=call_id, caller_id=inquiry.caller_id, phone=inquiry.phone,
+                    name=inquiry.name, date_of_birth=inquiry.date_of_birth,
+                    age=inquiry.age, age_recorded_on=inquiry.age_recorded_on,
+                    issue="Transfer outcome unconfirmed; staff should check Plivo before follow-up.",
+                    urgency="routine", status="pending", reason="transfer_unknown",
+                ))
+            from app.models.call_summary import CallSummary
+            from app.services.inbound.summary_transfer import apply_transfer_status
+            summary = db.scalar(select(CallSummary).where(CallSummary.call_id == call_id))
+            if summary:
+                summary.summary = apply_transfer_status(summary.summary, "unknown")
+        return "unknown"
+    except Exception:
+        logger.exception("Could not record uncertain receptionist transfer")
+        return None
 
 
 def finish_receptionist_attempt(call_id: str, answered: bool) -> bool:
@@ -100,11 +153,13 @@ def finish_receptionist_attempt(call_id: str, answered: bool) -> bool:
             if answered:
                 inquiry.transfer_status = "connected"
                 inquiry.outcome = "transferred"
-                # The assistant has the caller: the team does not need to call back.
+                # Close only transfer-specific fallback tasks. Other patient
+                # questions or callback requests must remain visible to staff.
                 for row in db.scalars(
                     select(Callback).where(
                         Callback.call_id == call_id,
                         Callback.status == "pending",
+                        Callback.reason.in_(("transfer_unknown", "receptionist_unavailable")),
                     )
                 ):
                     row.status = "done"
@@ -116,20 +171,34 @@ def finish_receptionist_attempt(call_id: str, answered: bool) -> bool:
                     select(Callback).where(
                         Callback.call_id == call_id,
                         Callback.status == "pending",
+                        Callback.reason.in_(("transfer_unknown", "receptionist_unavailable")),
                     ).limit(1)
                 )
 
-                if not pending:
+                if pending and pending.reason == "transfer_unknown":
+                    pending.reason = "receptionist_unavailable"
+                    pending.issue = "Receptionist unavailable; follow up on the inbound inquiry."
+                elif not pending:
                     db.add(Callback(
                         call_id=call_id,
+                        caller_id=inquiry.caller_id,
                         phone=inquiry.phone,
                         name=inquiry.name,
                         date_of_birth=inquiry.date_of_birth,
+                        age=inquiry.age,
+                        age_recorded_on=inquiry.age_recorded_on,
                         issue="Receptionist unavailable; follow up on the inbound inquiry.",
                         urgency="routine",
                         status="pending",
                         reason="receptionist_unavailable",
                     ))
+
+            # A handoff can finish after the first summary was written.
+            from app.models.call_summary import CallSummary
+            from app.services.inbound.summary_transfer import apply_transfer_status
+            summary = db.scalar(select(CallSummary).where(CallSummary.call_id == call_id))
+            if summary:
+                summary.summary = apply_transfer_status(summary.summary, inquiry.transfer_status)
 
         return True
     except Exception:
@@ -175,15 +244,21 @@ def ensure_pending_callback(call_id: str, urgency: str = "routine") -> bool:
                     callback.name = inquiry.name
                 if inquiry.date_of_birth:
                     callback.date_of_birth = inquiry.date_of_birth
+                if inquiry.age is not None:
+                    callback.age = inquiry.age
+                    callback.age_recorded_on = inquiry.age_recorded_on
                 callback.issue = issue
                 if urgency == "urgent" and callback.urgency == "routine":
                     callback.urgency = "urgent"
             else:
                 db.add(Callback(
                     call_id=call_id,
+                    caller_id=inquiry.caller_id,
                     phone=inquiry.phone,
                     name=inquiry.name,
                     date_of_birth=inquiry.date_of_birth,
+                    age=inquiry.age,
+                    age_recorded_on=inquiry.age_recorded_on,
                     issue=issue,
                     urgency=urgency,
                     status="pending",

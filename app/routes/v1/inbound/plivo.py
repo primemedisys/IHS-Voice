@@ -22,6 +22,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, WebSocket
 from app.agent.shared.loader import pick_reply
 from app.config import settings
 from app.services.shared import patients as patient_service
+from app.services.inbound import call_logs as call_service
 from app.services.shared.notifications import notify_doctor
 from app.telephony.plivo.plivo_adapter import PlivoAdapter
 from app.voice.call_wrapup import finish_receptionist_attempt
@@ -240,6 +241,7 @@ async def receptionist_status(request: Request, lang: str = "en") -> Response:
     if answered:
         # The assistant has the caller now; the bot stays off the line.
         await asyncio.to_thread(finish_receptionist_attempt, call_id, True)
+        await asyncio.to_thread(call_service.mark_call_ended, call_id)
         return _xml(adapter.hangup_xml())
 
     await asyncio.to_thread(finish_receptionist_attempt, call_id, False)
@@ -273,6 +275,9 @@ async def transfer_status(request: Request, attempt: int = 1) -> Response:
                     attempt, form.get("DialStatus"), answered)
 
         if answered:
+            call_id = form.get("DialALegUUID") or form.get("CallUUID") or ""
+            if call_id:
+                await asyncio.to_thread(call_service.mark_call_ended, call_id)
             return _xml(adapter.hangup_xml())
         if attempt == 1 and settings.BACKUP_PHONE:
             return _dial_response(settings.BACKUP_PHONE, 2)

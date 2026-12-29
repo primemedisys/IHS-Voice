@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Voice: Architecture v3</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b; background: #fff; font-size: 10px; line-height: 1.35;
+  }
+  .page {
+    width: 297mm; height: 210mm; position: relative; overflow: hidden;
+    padding: 9mm 10.5mm 8mm; page-break-after: always; background: #fff;
+  }
+  .page:last-child { page-break-after: auto; }
+
+  /* ---------- header ---------- */
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .head h1 { margin: 0; font-size: 24px; line-height: 1.12; font-weight: 800; color: #0f766e; letter-spacing: -.2px; }
+  .head .sub { margin-top: 3px; font-size: 10.5px; color: #64748b; max-width: 800px; }
+  .badge {
+    flex: none; margin-top: 3px; padding: 5px 12px; border-radius: 999px; font-size: 9.5px; font-weight: 800;
+    letter-spacing: .5px; background: #ccfbf1; color: #0f766e; white-space: nowrap;
+  }
+  .badge.amber { background: #ffedd5; color: #c2410c; }
+  .badge.blue { background: #dbeafe; color: #1d4ed8; }
+  .badge.grey { background: #e2e8f0; color: #475569; }
+  .rule { height: 3px; background: #0f766e; border-radius: 2px; margin-top: 7px; }
+
+  /* ---------- footer ---------- */
+  .foot {
+    position: absolute; left: 10.5mm; right: 10.5mm; bottom: 3.6mm; display: flex; justify-content: space-between;
+    font-size: 8px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 4px;
+  }
+
+  /* ---------- generic boxes ---------- */
+  .node {
+    border-radius: 12px; border: 1.6px solid #cbd5e1; background: #f8fafc; padding: 8px 8px 7px;
+    text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .node .t { font-weight: 800; font-size: 11px; }
+  .node .d { font-size: 8.2px; color: #64748b; line-height: 1.3; }
+  .n-blue   { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
+  .n-purple { border-color: #c4b5fd; background: #f5f3ff; color: #6d28d9; }
+  .n-green  { border-color: #6ee7b7; background: #ecfdf5; color: #047857; }
+  .n-amber  { border-color: #fcd34d; background: #fffbeb; color: #b45309; }
+  .n-red    { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
+  .n-slate  { border-color: #cbd5e1; background: #f8fafc; color: #334155; }
+  .n-orange { border-color: #fdba74; background: #fff7ed; color: #c2410c; }
+  .node .d { color: #475569; }
+  .node.sm { padding: 5px 7px; border-radius: 10px; }
+  .node.sm .t { font-size: 9.6px; }
+  .node.sm .d { font-size: 7.7px; }
+
+  .chip {
+    display: inline-block; padding: 1.5px 7px; border-radius: 999px; font-size: 7.6px; font-weight: 700;
+    background: #e2e8f0; color: #334155; white-space: nowrap;
+  }
+  .chip.blue { background: #dbeafe; color: #1d4ed8; }
+  .chip.green { background: #d1fae5; color: #047857; }
+  .chip.purple { background: #ede9fe; color: #6d28d9; }
+  .chip.amber { background: #fef3c7; color: #b45309; }
+  .chip.red { background: #fee2e2; color: #b91c1c; }
+  .chip.teal { background: #ccfbf1; color: #0f766e; }
+  .chip.slate { background: #e2e8f0; color: #475569; }
+
+  .tag {
+    position: absolute; top: -8px; right: 9px; padding: 1.5px 6px; border-radius: 999px; font-size: 7px;
+    font-weight: 800; letter-spacing: .3px; color: #fff; background: #f59e0b;
+  }
+  .tag.built { background: #0f766e; }
+  .tag.upd { background: #d97706; }
+  .tag.plan { background: #64748b; }
+
+  /* ---------- page 1: architecture diagram ---------- */
+  .arch { display: grid; grid-template-columns: 134px 22px 140px 26px 448px 36px 1fr; align-items: stretch; margin-top: 9px; height: 436px; }
+  .arch .col { display: flex; flex-direction: column; gap: 8px; justify-content: center; min-width: 0; }
+  .arch .col.left { justify-content: space-between; padding: 10px 0 4px; }
+  .arch .col.acts { gap: 10px; }
+  .arch .col.right { gap: 9px; }
+  .arch .node { width: 100%; min-width: 0; }
+  .arrowcell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #0f766e; }
+  .arrowcell .a { font-size: 17px; font-weight: 700; line-height: 1; }
+  .arrowcell .l { font-size: 7px; color: #64748b; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .2px; white-space: nowrap; }
+  .arrowcell .l.h { writing-mode: horizontal-tb; transform: none; text-align: center; }
+
+  .vm {
+    border: 1.8px dashed #0f766e; background: #f0fdfa; border-radius: 14px; padding: 8px 9px 9px;
+    display: flex; flex-direction: column; gap: 6px; position: relative;
+  }
+  .vm .vm-title { font-size: 10.5px; font-weight: 800; color: #0f766e; letter-spacing: .1px; }
+  .vm .vm-row { display: flex; gap: 6px; align-items: stretch; flex: 1; }
+  .vm .nginx { width: 92px; align-self: center; height: 124px; }
+  .vm .vm-arrow { display: flex; align-items: center; color: #0f766e; font-weight: 800; font-size: 14px; }
+  .docker { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+  .docker-title { font-size: 7.6px; font-weight: 700; color: #0f766e; text-transform: uppercase; letter-spacing: .5px; }
+  .appbox { border: 1.6px solid #14b8a6; background: #fff; border-radius: 11px; padding: 6px 7px 6px; display: flex; flex-direction: column; gap: 4px; }
+  .appbox .atitle { text-align: center; font-size: 9.6px; font-weight: 800; color: #0f766e; margin-bottom: 1px; }
+  .appbox .row {
+    border-radius: 7px; padding: 5px 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    border: 1px solid transparent; position: relative;
+  }
+  .appbox .row .rt { font-weight: 800; font-size: 9.8px; white-space: nowrap; }
+  .appbox .row .rd { font-size: 7.9px; color: #475569; text-align: right; line-height: 1.25; }
+  .r-blue { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+  .r-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+  .r-amber { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+  .r-purple { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; }
+  .r-slate { background: #f8fafc; border-color: #e2e8f0; color: #334155; }
+  .minipills { display: flex; gap: 5px; margin-top: 1px; }
+  .minipill {
+    flex: 1; border-radius: 7px; padding: 3px 6px; font-size: 7.4px; font-weight: 700; text-align: center;
+    border: 1px dashed #94a3b8; color: #475569; background: #f8fafc;
+  }
+  .minipill.teal { border-color: #5eead4; color: #0f766e; background: #f0fdfa; }
+  .dashbox { border: 1.6px solid #c4b5fd; background: #faf5ff; border-radius: 11px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+  .dashbox .atitle { text-align: center; font-size: 9.4px; font-weight: 800; color: #6d28d9; }
+  .dashcols { display: flex; gap: 5px; }
+  .dashcol { flex: 1; border-radius: 7px; background: #fff; border: 1px solid #ddd6fe; padding: 3px 6px; font-size: 7.3px; color: #475569; line-height: 1.3; }
+  .dashcol b { color: #6d28d9; font-size: 7.7px; display: block; }
+  .note-inline { font-size: 7.4px; color: #0f766e; background: #fff; border: 1px dashed #5eead4; border-radius: 7px; padding: 3px 7px; text-align: center; }
+
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 8px; font-size: 8px; color: #475569; }
+  .legend .it { display: flex; align-items: center; gap: 5px; }
+  .legend .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .sw.blue { background: #bfdbfe; } .sw.green { background: #a7f3d0; } .sw.purple { background: #ddd6fe; }
+  .sw.amber { background: #fde68a; } .sw.orange { background: #fdba74; } .sw.grey { background: #cbd5e1; }
+  .legend .tag.inline { position: static; }
+
+  .strip { display: flex; border: 1px solid #e2e8f0; border-radius: 9px; overflow: hidden; background: #f8fafc; margin-top: 6px; }
+  .strip .seg { flex: 1; padding: 6px 6px 6px; text-align: center; border-right: 1px solid #e2e8f0; }
+  .strip .seg:last-child { border-right: 0; }
+  .strip .seg .st { font-weight: 800; font-size: 8.8px; color: #0f766e; }
+  .strip .seg .sd { font-size: 7.6px; color: #64748b; margin-top: 1px; }
+  .strip .seg .sn { font-size: 7px; font-weight: 800; color: #94a3b8; letter-spacing: .4px; text-transform: uppercase; margin-bottom: 1px; }
+
+  /* ---------- pages 2-4: step cards ---------- */
+  .steps { display: grid; column-gap: 0; row-gap: 22px; margin-top: 16px; }
+  .steps.four { grid-template-columns: 1fr 24px 1fr 24px 1fr 24px 1fr; }
+  .steps.three { grid-template-columns: 1fr 26px 1fr 26px 1fr; }
+  .step {
+    position: relative; border: 1.5px solid #e2e8f0; background: #f8fafc; border-radius: 13px; padding: 16px 11px 9px;
+    display: flex; flex-direction: column; min-height: 148px;
+  }
+  .step .num {
+    position: absolute; top: -11px; left: 9px; width: 23px; height: 23px; border-radius: 50%; background: #0f766e;
+    color: #fff; font-weight: 800; font-size: 10.5px; display: flex; align-items: center; justify-content: center;
+    border: 2px solid #fff; box-shadow: 0 0 0 1.5px #0f766e;
+  }
+  .step.amber .num { background: #d97706; box-shadow: 0 0 0 1.5px #d97706; }
+  .step.amber { border-color: #fcd34d; background: #fffbeb; }
+  .step.green { border-color: #a7f3d0; background: #f0fdf4; }
+  .step.green .num { background: #059669; box-shadow: 0 0 0 1.5px #059669; }
+  .step h3 { margin: 0 0 4px; font-size: 12px; font-weight: 800; color: #0f172a; }
+  .step h3 .mini { font-size: 7.5px; font-weight: 700; color: #fff; background: #f59e0b; padding: 1px 5px; border-radius: 999px; vertical-align: 1.5px; margin-left: 4px; }
+  .step p { margin: 0 0 6px; font-size: 9.5px; line-height: 1.45; color: #334155; }
+  .step p b { color: #0f172a; }
+  .step .chips { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px; }
+  .arrow { display: flex; align-items: center; justify-content: center; color: #0f766e; font-size: 16px; font-weight: 800; }
+  .arrow.down { transform: rotate(90deg); }
+
+  .callouts { display: grid; gap: 6px; margin-top: 12px; }
+  .callouts.two { grid-template-columns: 1fr 1fr; }
+  .callouts.three { grid-template-columns: 1fr 1fr 1fr; }
+  .callouts.four { grid-template-columns: repeat(4, 1fr); }
+  .note {
+    border-radius: 9px; padding: 7px 11px; font-size: 9.1px; line-height: 1.42; border: 1px solid #e2e8f0;
+    background: #f8fafc; color: #334155;
+  }
+  .note b { color: #0f172a; }
+  .note.teal { background: #f0fdfa; border-color: #99f6e4; border-left: 4px solid #0f766e; }
+  .note.amber { background: #fffbeb; border-color: #fde68a; border-left: 4px solid #f59e0b; }
+  .note.green { background: #f0fdf4; border-color: #bbf7d0; border-left: 4px solid #16a34a; }
+  .note.purple { background: #faf5ff; border-color: #e9d5ff; border-left: 4px solid #7c3aed; }
+  .note.red { background: #fef2f2; border-color: #fecaca; border-left: 4px solid #dc2626; }
+  .note .nt { font-weight: 800; color: #0f172a; margin-bottom: 1px; }
+  .note.small { font-size: 8.2px; padding: 5px 9px; }
+  .note.flat { border-left-width: 1px; }
+
+  .sect { font-size: 10.5px; font-weight: 800; color: #334155; margin: 10px 0 0; display: flex; align-items: center; gap: 8px; }
+  .sect:before { content: ""; width: 3px; height: 11px; background: #0f766e; border-radius: 2px; }
+
+  /* ---------- page 4 dashboard ---------- */
+  .dash2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .panel { border-radius: 13px; padding: 9px 11px 8px; border: 1.6px solid #ddd6fe; background: #faf5ff; }
+  .panel.emp { border-color: #fecaca; background: #fef2f2; }
+  .panel .ptitle { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .panel .pill { color: #fff; background: #7c3aed; padding: 3px 11px; border-radius: 999px; font-size: 9px; font-weight: 800; letter-spacing: .4px; }
+  .panel.emp .pill { background: #dc2626; }
+  .panel .who { font-size: 8.2px; color: #64748b; }
+  .panel ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3.5px; }
+  .panel li { position: relative; padding-left: 12px; font-size: 8.7px; line-height: 1.38; color: #334155; }
+  .panel li:before { content: ""; position: absolute; left: 1px; top: 4px; width: 5.5px; height: 5.5px; border-radius: 50%; background: #7c3aed; }
+  .panel.emp li:before { background: #dc2626; }
+  .panel li b { color: #0f172a; }
+  .panel .footnote { margin-top: 4px; font-size: 7.8px; color: #64748b; font-style: italic; }
+
+  .saveflow { margin-top: 14px; }
+  .saveflow .grid { display: grid; grid-template-columns: 1fr 18px 1fr 18px 1fr 18px 1fr 18px 1fr 18px 1fr; row-gap: 0; }
+  .saveflow .card {
+    position: relative; border: 1.5px solid #fde68a; background: #fffbeb; border-radius: 12px; padding: 14px 8px 7px; min-height: 98px;
+  }
+  .saveflow .card:last-child { border-color: #99f6e4; background: #f0fdfa; }
+  .saveflow .card .num {
+    position: absolute; top: -10px; left: 8px; width: 21px; height: 21px; border-radius: 50%; background: #d97706; color: #fff;
+    font-weight: 800; font-size: 9.5px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #d97706;
+  }
+  .saveflow .card:last-child .num { background: #0f766e; box-shadow: 0 0 0 1.5px #0f766e; }
+  .saveflow .card h4 { margin: 0 0 2px; font-size: 9.6px; font-weight: 800; color: #0f172a; line-height: 1.2; }
+  .saveflow .card p { margin: 0 0 4px; font-size: 8px; line-height: 1.37; color: #334155; }
+  .saveflow .card .chip { font-size: 7px; padding: 1px 6px; }
+  .saveflow .card .chips { display: flex; flex-wrap: wrap; gap: 3px; }
+
+  /* ---------- page 5 agent page ---------- */
+  .graphwrap { margin-top: 8px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fbfdff; padding: 6px 6px 4px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 9px; }
+  .box { border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 8px 10px 8px; background: #fbfdff; }
+  .box h4 { margin: 0 0 5px; font-size: 10.6px; font-weight: 800; color: #0f766e; }
+  .box p { margin: 0 0 5px; font-size: 9px; line-height: 1.42; color: #334155; }
+  .box ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .box li { position: relative; padding-left: 12px; font-size: 8.9px; line-height: 1.4; color: #334155; }
+  .box li:before { content: ""; position: absolute; left: 1px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: #0f766e; }
+  .box li b { color: #0f172a; }
+  .stagerow { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr; margin-top: 9px; align-items: stretch; }
+  .stage { border-radius: 12px; padding: 9px 11px; border: 1.6px solid; }
+  .stage h4 { margin: 0 0 3px; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .stage p { margin: 0 0 4px; font-size: 8.8px; line-height: 1.4; color: #334155; }
+  .stage .pl { font-size: 7.9px; color: #475569; }
+  .st-opd { border-color: #93c5fd; background: #eff6ff; } .st-opd h4 { color: #1d4ed8; }
+  .st-pre { border-color: #fcd34d; background: #fffbeb; } .st-pre h4 { color: #b45309; }
+  .st-post { border-color: #6ee7b7; background: #ecfdf5; } .st-post h4 { color: #047857; }
+  .stage .arrow { align-self: center; }
+
+  /* ---------- page 6 data + delta ---------- */
+  .twocol { display: grid; grid-template-columns: 0.83fr 1.17fr; gap: 12px; margin-top: 10px; }
+  .tbl { width: 100%; border-collapse: collapse; }
+  .tbl th { text-align: left; font-size: 8px; text-transform: uppercase; letter-spacing: .4px; color: #64748b; padding: 3px 6px; border-bottom: 1.5px solid #cbd5e1; }
+  .tbl td { vertical-align: top; padding: 3.7px 6px; border-bottom: 1px solid #e2e8f0; font-size: 8.45px; line-height: 1.34; color: #334155; }
+  .tbl td.k { font-weight: 700; color: #0f172a; white-space: nowrap; }
+  .tbl td .chip { font-size: 6.6px; padding: 1px 5px; }
+  .tbl tr:nth-child(even) td { background: #f8fafc; }
+  .dgroup { border: 1.3px solid #e2e8f0; border-radius: 10px; padding: 6px 9px 6px; background: #fbfdff; margin-bottom: 6px; }
+  .dgroup .gt { font-size: 8.8px; font-weight: 800; color: #0f766e; margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .dgroup .gt span { font-weight: 600; color: #94a3b8; font-size: 7.3px; }
+  .dgroup .tables { display: flex; flex-wrap: wrap; gap: 4px; }
+  .dgroup code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 7.8px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 4px; padding: 1.5px 5px; color: #334155; }
+  .footer-note { margin-top: 7px; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ PAGE 1 -->
+<section class="page">
+  <div class="head">
+    <div>
+      <h1>AI Voice: System Architecture</h1>
+      <div class="sub">AI phone receptionist for Dr. Pushpak Samal's orthopedic clinic &mdash; updated to the current code: three care stages, a separate Clinic Desk dashboard, and database-backed approved answers.</div>
+    </div>
+    <div class="badge">OVERVIEW &middot; v3</div>
+  </div>
+  <div class="rule"></div>
+
+  <div class="arch">
+    <!-- LEFT: people -->
+    <div class="col left">
+      <div class="node n-blue" style="height:84px;">
+        <div class="t">Patient</div>
+        <div class="d">calls the clinic<br>or gets a reminder</div>
+      </div>
+      <div class="node n-purple sm" style="height:76px;">
+        <div class="t">Doctor</div>
+        <div class="d">reviews patients, edits<br>approved answers</div>
+      </div>
+      <div class="node n-red sm" style="height:84px;">
+        <div class="t">Clinic assistant</div>
+        <div class="d">follows up, uploads sheets,<br>confirms bookings, campaigns</div>
+      </div>
+      <div class="note-inline" style="padding:2px 4px;">Sign in with one admin key<br>(Doctor / Assistant = panel switch)</div>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrowcell">
+      <span class="a">&#8646;</span>
+      <span class="l">phone call</span>
+    </div>
+
+    <!-- PLIVO -->
+    <div class="col">
+      <div class="node n-purple" style="height:112px;">
+        <div class="t">Plivo</div>
+        <div class="d">phone network &mdash; routes the call,<br>streams the audio, places<br>outbound reminder calls</div>
+      </div>
+      <div class="node n-slate sm" style="margin-top:10px;">
+        <div class="t" style="font-size:8.6px;">Twilio adapter</div>
+        <div class="d">alternative telephony<br>(TELEPHONY_PROVIDER=plivo|twilio)</div>
+      </div>
+      <div class="note-inline" style="margin-top:10px; text-align:left; line-height:1.45;">
+        Per-call URLs for outbound.<br>Inbound uses the Plivo app:<br><b>/voice/plivo/answer</b>
+      </div>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrowcell">
+      <span class="a">&#8646;</span>
+      <span class="l">webhooks + live audio (WSS)</span>
+    </div>
+
+    <!-- VM -->
+    <div class="vm">
+      <div class="vm-title">AWS VM &middot; Ubuntu &middot; amd64</div>
+      <div class="vm-row">
+        <div class="node n-slate nginx">
+          <div class="t" style="font-size:9.6px;">nginx</div>
+          <div class="d">HTTPS + WSS<br>front door<br><br>also serves the<br>dashboard site</div>
+        </div>
+        <div class="vm-arrow">&#8646;</div>
+        <div class="docker">
+          <div class="docker-title">Docker network &middot; ihs-voice-net</div>
+          <div class="appbox">
+            <div class="atitle">Container: AI Voice app (FastAPI) &middot; :8000</div>
+            <div class="row r-blue"><span class="rt">Call session</span><span class="rd">audio in / out, VAD, barge-in, filler, voicemail, recording, hang-up</span></div>
+            <div class="row r-green"><span class="rt">AI agent (LangGraph)</span><span class="rd">rule-based urgency, identity, intake, booking; OPD / Pre-Op / Post-Op scripts</span></div>
+            <div class="row r-amber"><span class="rt">Reminder scheduler</span><span class="rd">polls every 2 min, claims due appointments (window, caps, retries)</span></div>
+            <div class="row r-slate"><span class="rt">Staff API + chat test</span><span class="rd">/staff/* for the dashboard &middot; /chat/* text-only agent testing</span></div>
+            <div class="minipills">
+              <div class="minipill teal">TTS cache volume &middot; ihs-voice-cache &rarr; /app/.cache</div>
+              <div class="minipill">data/ in image &middot; seed + fallback JSON</div>
+            </div>
+          </div>
+          <div class="dashbox">
+            <div class="atitle">Container: Clinic Desk dashboard (React) &middot; :8080 &rarr; :80</div>
+            <div class="dashcols">
+              <div class="dashcol"><b>Doctor panel</b>Doctor answers editor &middot; Agent replies editor (en / hi / or) &middot; version history &amp; rollback</div>
+              <div class="dashcol"><b>Assistant panel</b>Callbacks &middot; Calendar &amp; bookings &middot; reminders + Excel &middot; campaigns &middot; patients</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note-inline">data/doctor_answers.json is no longer the live source: with BOT_CONFIG_SOURCE=db the bot reads the <b>bot_config</b> table; the JSON files are seed + fallback.</div>
+    </div>
+
+    <!-- ARROW 3 -->
+    <div class="arrowcell">
+      <span class="a">&#8646;</span>
+      <span class="l h" style="line-height:1.35;">audio / text<br>reply text<br>read / save</span>
+    </div>
+
+    <!-- RIGHT: providers + DB -->
+    <div class="col right">
+      <div class="node n-green" style="height:96px;">
+        <div class="t">Sarvam AI</div>
+        <div class="d">speech to text (saaras:v3, codemix)<br>text to speech (bulbul:v3)<br>Odia / Hindi / English</div>
+        <div style="margin-top:2px;"><span class="chip green">Bodhan adapter optional (STT/TTS_PROVIDER)</span></div>
+      </div>
+      <div class="node n-amber" style="height:82px;">
+        <div class="t">OpenAI</div>
+        <div class="d">the AI brain &mdash; words the reply from<br>approved text only (default gpt-5.4-mini)<br>never decides emergencies</div>
+      </div>
+      <div class="node n-green" style="height:104px;">
+        <div class="t">Amazon RDS &middot; PostgreSQL</div>
+        <div class="d">patients, callers, calls, transcripts,<br>callbacks, bookings, reminders,<br>campaigns, summaries, bot_config<br>+ LangGraph checkpoints<br><span style="color:#047857;font-weight:700;">schema by Alembic only</span></div>
+      </div>
+      <div class="node n-slate sm">
+        <div class="t" style="font-size:8.6px;">Doctor alerts</div>
+        <div class="d">still log-only today<br>(WhatsApp / SMS planned)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="it"><span class="sw blue"></span>Voice path: Patient, Plivo, nginx, Call session</div>
+    <div class="it"><span class="sw green"></span>Thinking: Sarvam + OpenAI, approved answers from bot_config</div>
+    <div class="it"><span class="sw purple"></span>Dashboard: separate React container, admin-key sign-in</div>
+    <div class="it"><span class="sw amber"></span>Memory: RDS PostgreSQL + TTS cache volume</div>
+    <div class="it"><span class="sw grey"></span>Alternative adapters: Twilio, Bodhan</div>
+    <div class="it" style="margin-left:auto;"><span class="tag built inline">BUILT</span>&nbsp;everything shown runs in the repo unless marked</div>
+  </div>
+
+  <div class="sect" style="margin-top:7px;">One sentence of a call, in one line</div>
+  <div class="strip">
+    <div class="seg"><div class="st">Patient speaks</div><div class="sd">voice</div></div>
+    <div class="seg"><div class="st">Plivo</div><div class="sd">sends live audio</div></div>
+    <div class="seg"><div class="st">Call session</div><div class="sd">waits for the pause (VAD)</div></div>
+    <div class="seg"><div class="st">Sarvam</div><div class="sd">audio to text (or / hi / en)</div></div>
+    <div class="seg"><div class="st">AI agent + OpenAI</div><div class="sd">reply from approved answers only</div></div>
+    <div class="seg"><div class="st">Sarvam</div><div class="sd">reply to audio (cache + filler)</div></div>
+    <div class="seg"><div class="st">Patient hears</div><div class="sd">the answer</div></div>
+  </div>
+
+  <div class="foot"><span>AI Voice &middot; Architecture v3</span><span>Page 1 of 6</span></div>
+</section>
+
+<!-- ============================================================ PAGE 2 -->
+<section class="page">
+  <div class="head">
+    <div>
+      <h1>Inbound call: how the data flows</h1>
+      <div class="sub">A patient phones the clinic. Follow the numbers.</div>
+    </div>
+    <div class="badge">DATA FLOW 1</div>
+  </div>
+  <div class="rule"></div>
+
+  <div class="steps four">
+    <div class="step">
+      <div class="num">1</div>
+      <h3>Patient calls</h3>
+      <p>The patient dials the clinic's phone number. The number belongs to <b>Plivo</b>; a Twilio adapter implements the same interface for dev / fallback.</p>
+      <div class="chips"><span class="chip blue">phone call</span><span class="chip slate">inbound /answer</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step">
+      <div class="num">2</div>
+      <h3>Live audio line opens</h3>
+      <p>Plivo asks the app what to do; the app answers &ldquo;open a live audio stream&rdquo; and Plivo connects through nginx. The <b>greeting</b> plays from the prewarmed TTS cache. Voicemail is detected before any private information is shared.</p>
+      <div class="chips"><span class="chip teal">webhook</span><span class="chip blue">audio stream</span><span class="chip amber">voicemail check</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step">
+      <div class="num">3</div>
+      <h3>Hear the caller</h3>
+      <p>The app waits until the caller stops speaking (VAD), then sends that audio to <b>Sarvam</b>, which transcribes it in Odia, Hindi or English (codemix) and detects the language. The reply uses the caller's language.</p>
+      <div class="chips"><span class="chip blue">audio</span><span class="chip green">text</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step amber">
+      <div class="num">4</div>
+      <h3>Check and think</h3>
+      <p>Plain rules check emergency phrases first. Then the caller is found by phone; existing patients verify <b>name + age</b> (&plusmn;1 year), new callers give name and age once. The agent reads approved answers from <b>bot_config</b> (doctor_answers), matches the topic by keywords, and OpenAI words the reply from that text only.</p>
+      <div class="chips"><span class="chip red">urgency rules</span><span class="chip amber">approved answers</span><span class="chip green">text</span></div>
+    </div>
+
+    <div class="step">
+      <div class="num">5</div>
+      <h3>Speak back</h3>
+      <p><b>Sarvam</b> turns the reply into audio and plays it over the same stream. Common lines are pre-saved, so they start instantly; a short <b>filler</b> covers a slow reply. The caller can interrupt.</p>
+      <div class="chips"><span class="chip green">text</span><span class="chip blue">audio</span><span class="chip teal">TTS cache</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step amber">
+      <div class="num">6</div>
+      <h3>Act when needed</h3>
+      <p>Instead of just talking, the agent can trigger an action: transfer to the doctor or receptionist, save an appointment request, or end the call. Booking flow runs after intake: offer &rarr; preferred day/time &rarr; anything else &rarr; goodbye (waits for playback confirmation before hang-up).</p>
+      <div class="chips"><span class="chip amber">decision</span><span class="chip purple">transfer</span><span class="chip red">hang-up</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step green">
+      <div class="num">7</div>
+      <h3>Save and alert</h3>
+      <p>While the call runs the app saves: caller, problem, symptoms, preferred day and time (a request), a callback, the transcript, a summary and the recording link. The doctor is alerted for emergencies, urgent cases and new patients (alerts are logged today).</p>
+      <div class="chips"><span class="chip green">database</span><span class="chip red">doctor alert</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step green">
+      <div class="num">8</div>
+      <h3>Doctor and staff follow up</h3>
+      <p>The request appears on the <b>Clinic Desk</b> dashboard. Staff review callbacks with a translated issue, approve the caller as a patient, then confirm the visit in Calendar or the patient profile &mdash; only that creates a <b>confirmed booking</b>.</p>
+      <div class="chips"><span class="chip purple">dashboard</span><span class="chip green">patient_bookings</span></div>
+    </div>
+  </div>
+
+  <div class="callouts two" style="margin-top:10px;">
+    <div class="note teal"><b>Loop:</b> steps 3, 4 and 5 repeat for every sentence until the call ends. The reply is spoken in the language the caller uses; an explicit goodbye is handled by the closing check, not by the model.</div>
+    <div class="note amber"><b>Not in the approved answers?</b> The bot says the doctor's fallback line (&ldquo;The doctor will advise on that after examining you. I will note your question for the clinic team.&rdquo;) and saves the question as a callback for the team. It never guesses.</div>
+  </div>
+
+  <div class="callouts three" style="margin-top:6px;">
+    <div class="note red"><div class="nt">Emergency words heard</div>The app saves an urgent callback and alerts the doctor, then moves the call straight to the doctor's phone. If the doctor does not answer, it tries the backup number.</div>
+    <div class="note purple"><div class="nt">Caller wants the receptionist</div>Plivo rings the receptionist. If nobody answers, the bot comes back on the line and takes the preferred day and time as a request.</div>
+    <div class="note green"><div class="nt">Caller is finished</div>The bot says goodbye, waits until Plivo confirms the goodbye has finished playing, and only then hangs up.</div>
+  </div>
+
+  <div class="callouts two" style="margin-top:6px;">
+    <div class="note flat"><b>Identity, everywhere:</b> existing patients are verified by name + age (&plusmn;1 year), never date of birth; new callers give name + age once and confirm. Verified patients hear their next staff-confirmed booking for their stage from <b>patient_bookings</b> &mdash; never from reminder rows.</div>
+    <div class="note flat"><b>A request is not a booking:</b> a preferred day/time is saved in <b>inbound_inquiries</b> and <b>callbacks</b>. The voice agent never checks availability or confirms a booking; staff do that from the dashboard.</div>
+  </div>
+
+  <div class="foot"><span>AI Voice &middot; Architecture v3</span><span>Page 2 of 6</span></div>
+</section>
+
+<!-- ============================================================ PAGE 3 -->
+<section class="page">
+  <div class="head">
+    <div>
+      <h1>Outbound reminder call: how the data flows</h1>
+      <div class="sub">The clinic uploads appointments or starts a campaign. The app phones each patient before the visit.</div>
+    </div>
+    <div class="badge">DATA FLOW 2</div>
+  </div>
+  <div class="rule"></div>
+
+  <div class="steps three">
+    <div class="step">
+      <div class="num">1</div>
+      <h3>Upload the Excel sheet or start a campaign</h3>
+      <p>An employee uploads a sheet (name, phone, age or date of birth, date, time, call date/time, reminder message; optional injury, language, consent) or creates a <b>bulk campaign</b> from the dashboard. Each valid row is saved as <b>pending</b>; past dates, bad numbers, duplicates, no-consent and opted-out rows are skipped with a reason.</p>
+      <div class="chips"><span class="chip green">Excel</span><span class="chip teal">appointments table</span><span class="chip purple">campaigns</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step">
+      <div class="num">2</div>
+      <h3>Scheduler finds who is due</h3>
+      <p>Every <b>2 minutes</b> (REMINDER_POLL_MINUTES), inside the calling window (default <b>0&ndash;24 IST</b>, configurable), the scheduler looks for pending appointments that are <b>2 to 24 hours</b> away, marks them <b>calling</b> and respects caps (5 per run, 2 live at once).</p>
+      <div class="chips"><span class="chip amber">every 2 min</span><span class="chip amber">2&ndash;24 h before</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step">
+      <div class="num">3</div>
+      <h3>App asks Plivo to call</h3>
+      <p>The app tells Plivo to ring the patient and sends the answer / hang-up URLs with that call. The patient's phone rings; the same live audio loop from page 2 starts in reminder mode.</p>
+      <div class="chips"><span class="chip teal">call request</span><span class="chip blue">phone call</span></div>
+    </div>
+
+    <div class="step amber">
+      <div class="num">4</div>
+      <h3>Patient answers &amp; verifies</h3>
+      <p>Before any private detail, the script verifies the patient by <b>name + age</b> (&plusmn;1 year); two mismatches end the call with a callback offer. Then the stage script runs: <b>OPD reminder</b>, <b>Pre-Op preparation</b> or <b>Post-Op check-in</b>, and asks to confirm, reschedule or cancel.</p>
+      <div class="chips"><span class="chip blue">audio</span><span class="chip green">text</span><span class="chip purple">stage script</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step green">
+      <div class="num">5</div>
+      <h3>Result is saved</h3>
+      <p>Status becomes <b>confirmed</b>, <b>reschedule</b>, <b>cancelled</b> or <b>unconfirmed</b>, with notes and a summary. No answer retries after <b>30 minutes</b>, up to <b>3 attempts</b>, then marks <b>no_answer</b> (each try in appointment_attempts).</p>
+      <div class="chips"><span class="chip green">database</span><span class="chip amber">retries</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="step green">
+      <div class="num">6</div>
+      <h3>Doctor and staff see the outcome</h3>
+      <p>The stage's &ldquo;Outbound reminders&rdquo; tab shows every result per stage. Staff can press <b>Call now</b> to place a reminder by hand (ignores window and schedule). Reschedules and cancellations also show in the follow-up list; campaigns have their own overview.</p>
+      <div class="chips"><span class="chip purple">dashboard</span><span class="chip teal">Call now</span></div>
+    </div>
+  </div>
+
+  <div class="callouts two" style="margin-top:12px;">
+    <div class="note amber"><b>Safety switch:</b> reminders only run when <b>OUTBOUND_ENABLED</b> is on. If two apps share one database and both have it on, either may place the call &mdash; turn it on in only one. Consent is one permission (<b>reminder_consent</b>); legacy opt-outs stay blocked everywhere.</div>
+    <div class="note teal"><b>Reminders vs bookings:</b> <b>appointments</b> rows are reminder calls (Excel / campaign / Call now). A <b>patient_bookings</b> row is a staff-confirmed visit with its own event timeline. A reminder call never creates or changes a confirmed booking by itself.</div>
+  </div>
+
+  <div class="sect" style="margin-top:11px;">How new code reaches the server</div>
+  <div class="strip" style="margin-top:6px;">
+    <div class="seg"><div class="sn">1 &middot; Laptop</div><div class="st">Build the Docker images</div><div class="sd">linux/amd64: backend + dashboard</div></div>
+    <div class="seg"><div class="sn">2 &middot; Docker Hub</div><div class="st">Images are pushed</div><div class="sd">ihs:voice-v3 &middot; ihs:voice-dashboard</div></div>
+    <div class="seg"><div class="sn">3 &middot; AWS VM</div><div class="st">Pull, back up DB, migrate</div><div class="sd">pg_dump &rarr; alembic upgrade head</div></div>
+    <div class="seg"><div class="sn">4 &middot; Containers</div><div class="st">Recreate ihs-voice + dashboard</div><div class="sd">127.0.0.1:8000 / :8080, own .env, cache volume</div></div>
+    <div class="seg"><div class="sn">5 &middot; nginx + HTTPS</div><div class="st">Public address for Plivo</div><div class="sd">WebSocket upgrade headers enabled</div></div>
+    <div class="seg"><div class="sn">6 &middot; RDS</div><div class="st">PostgreSQL schema</div><div class="sd">Alembic only; checkpoints auto-created</div></div>
+  </div>
+
+  <div class="callouts two" style="margin-top:8px;">
+    <div class="note small flat"><b>Deploy order:</b> migrate <b>before</b> recreating <b>ihs-voice</b>; confirm <b>alembic current</b> equals the migration head in the repo (currently <b>e8c4d19a572b</b>). A code release that needs new reply keys must ship with its migration.</div>
+    <div class="note small flat"><b>Config lives in .env:</b> the container reads it only at creation, so edit <b>/ihs/voice/.env</b> and recreate the container. Keep versioned image tags (e.g. voice-v3-YYYYMMDD) for rollback.</div>
+  </div>
+
+  <div class="foot"><span>AI Voice &middot; Architecture v3</span><span>Page 3 of 6</span></div>
+</section>
+
+<!-- ============================================================ PAGE 4 -->
+<section class="page">
+  <div class="head">
+    <div>
+      <h1>Clinic Desk dashboard: making the agent smarter <span class="tag built" style="position:static; vertical-align:3px; margin-left:4px; background:#0f766e;">BUILT</span></h1>
+      <div class="sub">Separate React app (IHS-Voice-Dashboard) in its own container. The doctor edits approved answers in the dashboard; when he saves, the database changes and the agent uses it on the next call.</div>
+    </div>
+    <div class="badge amber">AFTER DEPLOYMENT</div>
+  </div>
+  <div class="rule"></div>
+
+  <div class="dash2">
+    <div class="panel">
+      <div class="ptitle"><span class="pill">DOCTOR PANEL</span><span class="who">switch to Doctor panel &middot; same admin-key sign-in</span></div>
+      <ul>
+        <li><b>Approved answers editor (OPD &rarr; Doctor answers).</b> Add, edit or delete what the agent may say: injury guidance (topic, keywords, answer), procedures with usual cost, common questions (Q&amp;A), the do-not-answer list and the fallback line. Then press Save.</li>
+        <li><b>Agent replies editor (OPD &rarr; Agent replies).</b> Edit the 46 fixed reply keys in English / Hindi / Odia, add or remove wording variants, search keys; placeholders validated ({age}, {name}, {slot}, {first_name}); saves live and reloads.</li>
+        <li><b>Confirmed patients, new callers &amp; people records.</b> Review every patient, approve or decline new callers (decline removes personal data), search patients, manage patient categories.</li>
+        <li><b>Version history &amp; rollback.</b> Every save stores who changed what and when in bot_config_history; any earlier version can be restored with one click (saved as a new version).</li>
+      </ul>
+    </div>
+    <div class="panel emp">
+      <div class="ptitle"><span class="pill">ASSISTANT PANEL</span><span class="who">switch to Assistant panel &middot; no approved-answer editing</span></div>
+      <ul>
+        <li><b>Follow-up list (Callbacks).</b> Every caller request in one list: name, phone, problem, urgency, preferred day and time, status. Caller's words are shown in English first, original text kept; staff verify translations before clinical decisions. Press Approve or Decline.</li>
+        <li><b>Calendar &amp; bookings.</b> Week view (Mon&ndash;Sun, 10&ndash;6 IST): confirmed bookings, pending appointment requests, add booking by name + phone, reschedule / complete / cancel, booking history timeline.</li>
+        <li><b>Calls &amp; reminders.</b> Inbound call history and summaries, outbound reminder results per stage (OPD, Pre-Op, Post-Op), upload the Excel sheet, <b>Call now</b>, bulk campaigns (preview eligibility, create, cancel).</li>
+        <li><b>Stage pages.</b> Pre-Op and Post-Op patient lists with instructions, approved Q&amp;A, surgery plans and staff-only stage moves. No access to approved answers.</li>
+      </ul>
+      <div class="footnote">Panel switching is a UI toggle today; the server checks one shared ADMIN_API_KEY for both panels.</div>
+    </div>
+  </div>
+
+  <div class="saveflow" style="margin-top:11px;">
+  <div class="sect" style="margin-top:0;">What happens when the doctor presses Save</div>
+  <div class="grid" style="margin-top:14px;">
+    <div class="card">
+      <div class="num">1</div>
+      <h4>Doctor presses Save</h4>
+      <p>After adding or editing an answer (or a fixed reply) in the dashboard form.</p>
+      <div class="chips"><span class="chip amber">dashboard</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="card">
+      <div class="num">2</div>
+      <h4>Server checks it</h4>
+      <p>Each injury answer needs a topic and an answer, each FAQ needs both parts, each procedure a name, and a fallback line must exist. Fixed replies must keep all 46 keys. A wrong entry is rejected with a message.</p>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="card">
+      <div class="num">3</div>
+      <h4>Old version is archived</h4>
+      <p>The previous value is kept in <b>bot_config_history</b> with who changed it, so any edit can be undone with one click (rollback).</p>
+      <div class="chips"><span class="chip amber">history</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="card">
+      <div class="num">4</div>
+      <h4>New value saved to RDS</h4>
+      <p>The new value is written to the <b>bot_config</b> table and its version is bumped. The database is the live source; the JSON files in data/ are only seed and fallback.</p>
+      <div class="chips"><span class="chip green">bot_config</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="card">
+      <div class="num">5</div>
+      <h4>Agent reloads it</h4>
+      <p>This worker's in-memory cache is cleared immediately and the fixed-reply prewarm wakes up. Other workers refresh within <b>BOT_CONFIG_TTL_SECONDS</b> (30 s). No restart needed.</p>
+      <div class="chips"><span class="chip teal">cache &middot; 30 s TTL</span></div>
+    </div>
+    <div class="arrow">&#10132;</div>
+    <div class="card">
+      <div class="num">6</div>
+      <h4>Agent answers from it</h4>
+      <p>It matches the caller's words to a topic by keywords and answers only with approved text. If nothing matches, it says the fallback and saves the question for the team.</p>
+      <div class="chips"><span class="chip teal">smarter</span></div>
+    </div>
+  </div>
+  </div>
+
+  <div class="note teal" style="margin-top:10px;"><b>Learning loop:</b> callers ask &rarr; the agent answers from approved text or says the fallback and saves the question as a callback / caller note &rarr; the doctor sees it on the dashboard (Callbacks, inbound call detail) &rarr; writes an approved answer in <b>Doctor answers</b> &rarr; presses Save &rarr; the agent knows it from the next call. No file editing, no restart.</div>
+
+  <div class="callouts two" style="margin-top:8px;">
+    <div class="note green">
+      <div class="nt">Rules that stay the same</div>
+      &bull; The agent never diagnoses, never names medicines or doses, and never says whether surgery is needed (the do-not-answer list).<br>
+      &bull; Answers are written in English; the agent says the same meaning in Odia or Hindi.<br>
+      &bull; Every change is validated, logged and versioned; rollback is always possible.<br>
+      &bull; Only admin-key holders can edit approved answers and replies.
+    </div>
+    <div class="note amber">
+      <div class="nt">Still to build (planned, not in the code yet)</div>
+      &bull; Separate Doctor and Employee logins / roles (today one shared ADMIN_API_KEY; the Doctor/Assistant panel is a UI switch, not server-side access control).<br>
+      &bull; A dedicated &ldquo;Questions the bot could not answer&rdquo; queue with one-click answer (today those questions surface in Callbacks / caller notes).<br>
+      &bull; WhatsApp / SMS doctor alerts (today alerts are logged only).<br>
+      &bull; Voice-side availability check or confirmed booking (staff confirm every booking today).
+    </div>
+  </div>
+
+  <div class="foot"><span>AI Voice &middot; Architecture v3</span><span>Page 4 of 6</span></div>
+</section>
+
+<!-- ============================================================ PAGE 5 -->
+<section class="page">
+  <div class="head">
+    <div>
+      <h1>Inside the agent: graphs, phases and care stages</h1>
+      <div class="sub">One inbound graph, one separate reminder graph, and three care stages (OPD &rarr; Pre-Op &rarr; Post-Op).</div>
+    </div>
+    <div class="badge blue">AGENT &amp; STAGES</div>
+  </div>
+  <div class="rule"></div>
+
+  <div class="graphwrap">
+    <svg viewBox="0 0 1015 262" width="100%" height="262" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#0f766e"/>
+        </marker>
+        <marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#b45309"/>
+        </marker>
+      </defs>
+
+      <!-- START -->
+      <rect x="6" y="140" width="52" height="26" rx="13" fill="#0f766e"/>
+      <text x="32" y="157" fill="#fff" font-size="9" font-weight="700" text-anchor="middle">START</text>
+      <path d="M58 153 H90" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ar)"/>
+
+      <!-- lookup -->
+      <rect x="92" y="137" width="112" height="32" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+      <text x="148" y="151" fill="#1d4ed8" font-size="9.2" font-weight="700" text-anchor="middle">lookup_patient</text>
+      <text x="148" y="162" fill="#475569" font-size="7.4" text-anchor="middle">find caller by phone</text>
+      <path d="M204 153 H232" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ar)"/>
+
+      <!-- urgency -->
+      <rect x="234" y="129" width="118" height="48" rx="9" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.6"/>
+      <text x="293" y="146" fill="#b45309" font-size="9.6" font-weight="800" text-anchor="middle">urgency_check</text>
+      <text x="293" y="158" fill="#475569" font-size="7.3" text-anchor="middle">plain rules, no LLM</text>
+      <text x="293" y="168" fill="#475569" font-size="7.3" text-anchor="middle">emergency / urgent / routine</text>
+
+      <!-- bus -->
+      <path d="M352 153 H386" stroke="#0f766e" stroke-width="1.6"/>
+      <path d="M386 27 V247" stroke="#0f766e" stroke-width="1.6"/>
+      <path d="M386 27 H404" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M386 82 H404" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M386 137 H404" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M386 192 H404" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M386 238 H404" stroke="#0f766e" stroke-width="1.6" marker-end="url(#ar)"/>
+
+      <!-- row 1 escalate -->
+      <rect x="408" y="12" width="128" height="30" rx="8" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.4"/>
+      <text x="472" y="25" fill="#b91c1c" font-size="9" font-weight="700" text-anchor="middle">escalate</text>
+      <text x="472" y="36" fill="#475569" font-size="7.1" text-anchor="middle">save callback + alert + transfer</text>
+      <path d="M536 27 H700" stroke="#0f766e" stroke-width="1.4" marker-end="url(#ar)"/>
+      <rect x="704" y="14" width="46" height="26" rx="13" fill="#0f766e"/>
+      <text x="727" y="31" fill="#fff" font-size="8" font-weight="700" text-anchor="middle">END</text>
+      <text x="766" y="24" fill="#b91c1c" font-size="7.4" font-weight="700">emergency words heard</text>
+      <text x="766" y="35" fill="#64748b" font-size="7.1">doctor, then backup number</text>
+
+      <!-- row 2 verify existing -->
+      <rect x="408" y="62" width="186" height="36" rx="8" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.4"/>
+      <text x="501" y="77" fill="#6d28d9" font-size="9" font-weight="700" text-anchor="middle">verify_existing_identity &rarr; END</text>
+      <text x="501" y="90" fill="#475569" font-size="7.2" text-anchor="middle">name + age once (&plusmn;1 year); 2 failures lock private data</text>
+
+      <!-- row 3 new caller -->
+      <rect x="408" y="117" width="186" height="36" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+      <text x="501" y="132" fill="#1d4ed8" font-size="9" font-weight="700" text-anchor="middle">collect_new_identity &rarr; END</text>
+      <text x="501" y="145" fill="#475569" font-size="7.2" text-anchor="middle">name + age, read back once, then &ldquo;how can I help?&rdquo;</text>
+
+      <!-- row 4 locked -->
+      <rect x="408" y="172" width="186" height="36" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.4"/>
+      <text x="501" y="187" fill="#334155" font-size="9" font-weight="700" text-anchor="middle">verification_locked &rarr; END</text>
+      <text x="501" y="200" fill="#475569" font-size="7.2" text-anchor="middle">failed or refused: no private details shared</text>
+
+      <!-- row 5 conversation -->
+      <rect x="408" y="216" width="126" height="42" rx="9" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6"/>
+      <text x="471" y="232" fill="#047857" font-size="9.4" font-weight="800" text-anchor="middle">assistant (LLM)</text>
+      <text x="471" y="244" fill="#475569" font-size="7.2" text-anchor="middle">approved answers + tools</text>
+      <text x="471" y="253" fill="#475569" font-size="7.2" text-anchor="middle">(or collect_existing_location first)</text>
+      <path d="M534 228 H572" stroke="#0f766e" stroke-width="1.5" marker-end="url(#ar)"/>
+      <path d="M572 250 H534" stroke="#0f766e" stroke-width="1.5" marker-end="url(#ar)"/>
+      <rect x="576" y="216" width="122" height="42" rx="9" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.6"/>
+      <text x="637" y="232" fill="#6d28d9" font-size="9.4" font-weight="800" text-anchor="middle">tools (intake)</text>
+      <text x="637" y="244" fill="#475569" font-size="7.2" text-anchor="middle">save details &middot; request callback</text>
+      <text x="637" y="253" fill="#475569" font-size="7.2" text-anchor="middle">verify &middot; connect assistant</text>
+
+      <!-- outputs -->
+      <path d="M698 237 H722" stroke="#0f766e" stroke-width="1.5" marker-end="url(#ar)"/>
+      <rect x="726" y="212" width="282" height="50" rx="9" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3"/>
+      <text x="736" y="226" fill="#0f172a" font-size="8.2" font-weight="800">Next node after a reply or tool result</text>
+      <text x="736" y="238" fill="#475569" font-size="7.4">ask_missing_intake &middot; offer_booking &middot; booking_flow &middot; start_verification</text>
+      <text x="736" y="249" fill="#475569" font-size="7.4">connect_assistant &middot; finish_call (goodbye) &middot; answer_clinic_address &middot; greet_again</text>
+    </svg>
+  </div>
+
+  <div class="two-col" style="margin-top:8px;">
+    <div class="box">
+      <h4>Booking phases (after intake)</h4>
+      <p><b>intake &rarr; offer &rarr; slot &rarr; slot_kind &rarr; anything_else &rarr; done</b> (or <b>transferring</b> when the receptionist / doctor connects).</p>
+      <ul>
+        <li>Offer: &ldquo;Would you like to book an appointment?&rdquo; &mdash; up to 2 attempts; unclear / refused / after-hours keeps the safeguards.</li>
+        <li>Slot: preferred day and time (a <b>request</b>); up to 2 re-asks, then saved as flexible; date-repeat repeats the detail and re-asks attendance.</li>
+        <li>Anything else: up to 3 clinic-question rounds after the request is saved, then a closing-only goodbye ends the call.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h4>Safety rails in code (not the model)</h4>
+      <ul>
+        <li><b>Rules first:</b> emergency phrases are matched in plain Python with Unicode-safe normalization; LLM never decides emergencies.</li>
+        <li><b>Grounding:</b> answers about injury, cost or the clinic come only from approved doctor_answers; unmatched questions get the fallback and a callback.</li>
+        <li><b>Output guard:</b> internal tool-call or JSON-like model text is blocked before speech; genuine structured tool calls still run.</li>
+        <li><b>Fast paths:</b> clear Latin-script names, ages and simple intake updates can skip a second model call only when checks pass; anything urgent or uncertain uses the normal path.</li>
+        <li><b>Failures:</b> DB, LLM or speech errors never crash a live call; the caller hears an approved fallback line.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="stagerow">
+    <div class="stage st-opd">
+      <h4>OPD <span class="chip blue">outpatient</span></h4>
+      <p>New and returning outpatients: identity, injury intake, appointment request, billing / cost / clinic FAQs. No care episode required.</p>
+      <div class="pl"><b>Outbound:</b> visit reminder. &nbsp;<b>Dashboard:</b> confirmed patients, new callers, doctor answers, agent replies.</div>
+    </div>
+    <div class="stage" style="border:none;background:none;padding:0;display:flex;"><div class="arrow" style="margin:auto;">&#10132;</div></div>
+    <div class="stage st-pre">
+      <h4>PRE-OP <span class="chip amber">preparation</span></h4>
+      <p>Patients with a planned surgery (surgery plan + active care episode): pre-op questions, preparation instructions, approved Q&amp;A; verified patients hear their confirmed visit.</p>
+      <div class="pl"><b>Outbound:</b> preparation script. &nbsp;<b>Dashboard:</b> patients, inbound calls, reminders, surgery plan.</div>
+    </div>
+    <div class="stage" style="border:none;background:none;padding:0;display:flex;"><div class="arrow" style="margin:auto;">&#10132;</div></div>
+    <div class="stage st-post">
+      <h4>POST-OP <span class="chip green">recovery</span></h4>
+      <p>Recovery phase after surgery: recovery check-ins, red-flag / emergency routing, follow-up questions, approved instructions and Q&amp;A.</p>
+      <div class="pl"><b>Outbound:</b> recovery check-in. &nbsp;<b>Dashboard:</b> patients, inbound calls, reminders, instructions &amp; Q&amp;A.</div>
+    </div>
+  </div>
+
+  <div class="note flat small" style="margin-top:6px;"><b>Stage rules:</b> the patient journey is OPD &rarr; Pre-Op &rarr; Post-Op (Pre-Op &rarr; OPD only if surgery is cancelled). Stage changes are made by staff only (<b>POST /staff/patients/{id}/stage</b> or <b>/surgery-completed</b>); the voice agent never changes a stage. The reminder graph is a separate, smaller LangGraph graph with its own verification and stage script (OPD / Pre-Op / Post-Op), sharing the same checkpointer.</div>
+
+  <div class="foot"><span>AI Voice &middot; Architecture v3</span><span>Page 5 of 6</span></div>
+</section>
+
+<!-- ============================================================ PAGE 6 -->
+<section class="page">
+  <div class="head">
+    <div>
+      <h1>Data layer and what changed since v2</h1>
+      <div class="sub">Checked against the current repository (backend, dashboard, migrations). Everything in the right table is live code, not a plan.</div>
+    </div>
+    <div class="badge grey">DELTA &middot; v2 &rarr; v3</div>
+  </div>
+  <div class="rule"></div>
+
+  <div class="twocol">
+    <!-- left: data model -->
+    <div>
+      <div class="sect" style="margin-top:0;">PostgreSQL (Amazon RDS) &mdash; 21 tables + checkpoints</div>
+      <div style="height:6px;"></div>
+      <div class="dgroup">
+        <div class="gt">People <span>who the clinic talks to</span></div>
+        <div class="tables"><code>patients</code><code>callers</code><code>patient_categories</code><code>patient_category_links</code></div>
+      </div>
+      <div class="dgroup">
+        <div class="gt">Calls &amp; follow-up <span>what was said and asked</span></div>
+        <div class="tables"><code>call_logs</code><code>call_messages</code><code>call_summaries</code><code>callbacks</code><code>inbound_inquiries</code></div>
+      </div>
+      <div class="dgroup">
+        <div class="gt">Care journey <span>OPD &rarr; Pre-Op &rarr; Post-Op</span></div>
+        <div class="tables"><code>care_episodes</code><code>surgery_plans</code><code>opd_visits</code><code>patient_instructions</code><code>instruction_questions</code></div>
+      </div>
+      <div class="dgroup">
+        <div class="gt">Scheduling <span>reminders vs confirmed bookings</span></div>
+        <div class="tables"><code>appointments</code><code>appointment_attempts</code><code>patient_bookings</code><code>patient_booking_events</code><code>campaigns</code></div>
+      </div>
+      <div class="dgroup">
+        <div class="gt">Approved knowledge <span>edited from the dashboard</span></div>
+        <div class="tables"><code>bot_config</code><code>bot_config_history</code><code>data/*.json (seed + fallback)</code></div>
+      </div>
+      <div class="note small flat" style="margin-top:4px;"><b>bot_config keys:</b> clinic_info &middot; doctor_answers &middot; emergency_rules &middot; fixed_replies (46 keys, en/hi/or). <b>Checkpoints:</b> LangGraph PostgresSaver tables created on startup. <b>Schema:</b> Alembic only; current head <b>e8c4d19a572b</b> (17 migrations).</div>
+    </div>
+
+    <!-- right: delta table -->
+    <div>
+      <table class="tbl">
+        <thead><tr><th style="width:88px;">Area</th><th>What v2 said</th><th>What the code does now (v3)</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Dashboard</td><td>One container; planned Doctor &amp; Employee logins</td><td>Separate React app <b>Clinic Desk</b> in its own container; single <b>ADMIN_API_KEY</b> sign-in; Doctor / Assistant panel is a UI switch (no separate role logins yet).</td></tr>
+          <tr><td class="k">Approved answers</td><td>JSON file <code>doctor_answers.json</code> on the VM disk, mounted volume</td><td>Live source is RDS <b>bot_config</b> (BOT_CONFIG_SOURCE=db); data/ JSON files are seed + fallback only; one-click rollback via <b>bot_config_history</b>.</td></tr>
+          <tr><td class="k">Reload on save</td><td>Planned: clear in-memory copy, no restart</td><td>Built: save validates, bumps version, clears this worker's cache + wakes prewarm; other workers refresh within <b>BOT_CONFIG_TTL_SECONDS=30</b>.</td></tr>
+          <tr><td class="k">Agent replies</td><td>Not mentioned</td><td><b>Agent replies editor</b>: 46 fixed reply keys in en / hi / or, wording variants, placeholder validation, history + rollback.</td></tr>
+          <tr><td class="k">Care stages</td><td>Single flow</td><td><b>OPD &rarr; Pre-Op &rarr; Post-Op</b>: stage-specific prompts, reminder scripts, care episodes, surgery plans, instructions &amp; approved Q&amp;A, staff-only stage moves.</td></tr>
+          <tr><td class="k">Identity</td><td>Name + date of birth</td><td>Name + <b>age</b> (&plusmn;1 year, stored with date recorded; DOB optional, never asked/spoken); voicemail detection before any private detail.</td></tr>
+          <tr><td class="k">Agent internals</td><td>One LangGraph agent; keyword match to answers</td><td>Split into identity / intake / booking / reminders / shared modules; rule-based urgency, fast paths, filler, output guard, closing check, booking state machine.</td></tr>
+          <tr><td class="k">Scheduler</td><td>Every 5 min, 10:00&ndash;19:00 IST</td><td>Poll default <b>2 min</b>, window default <b>0&ndash;24 IST</b>, 2&ndash;24 h before visit, 3 attempts / 30 min, 5 per run, 2 concurrent; plus <b>bulk campaigns</b> and Call now.</td></tr>
+          <tr><td class="k">Bookings</td><td>Not mentioned</td><td><b>patient_bookings</b> + event timeline, separate from reminder rows; staff confirm requests in Calendar / profile / Callbacks; the voice agent never books or checks availability.</td></tr>
+          <tr><td class="k">Speech</td><td>Sarvam STT/TTS, pre-saved lines</td><td>Sarvam <b>saaras:v3</b> (codemix) + <b>bulbul:v3</b> default; <b>Bodhan</b> adapter available; per-key locked cache, prewarming, cache volume in Docker.</td></tr>
+          <tr><td class="k">Telephony</td><td>Plivo only</td><td>Plivo primary + <b>Twilio adapter</b>; per-call outbound URLs; doctor transfer &rarr; backup number; receptionist handoff with resume; text-chat test API (<b>/chat/*</b>).</td></tr>
+          <tr><td class="k">Deployment</td><td>ARM VM, backend image only</td><td><b>linux/amd64</b> images on Docker Hub: <b>ihs-voice</b> (:8000) + <b>ihs-voice-dashboard</b> (:8080&rarr;80) on <b>ihs-voice-net</b>; Alembic head <b>e8c4d19a572b</b>; RDS PostgreSQL.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="callouts two footer-note">
+    <div class="note green small"><b>Also true now (not in v2):</b> callback issue translation (English-first, original kept, staff verify), unified reminder consent + legacy opt-out blocking, patient categories, OPD visit tracking, assistant call notes, person deletion/reconciliation, overview analytics, operational logging for STT / agent / snapshot / first-reply timings.</div>
+    <div class="note amber small"><b>Unchanged or still open:</b> single shared admin key (no real RBAC); doctor alerts are log-only (WhatsApp/SMS not built); no dedicated &ldquo;unanswered questions&rdquo; queue yet; goodbye recognition in multilingual calls and handoff ordering still need live-call verification; latency is measured per log line, not benchmarked end-to-end.</div>
+  </div>
+
+  <div class="foot"><span>AI Voice &middot; Architecture v3 &middot; generated from the repository state</span><span>Page 6 of 6</span></div>
+</section>
+
+</body>
+</html>

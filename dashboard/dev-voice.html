@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Clinic Desk · Voice Dashboard</title>
+<style>
+  :root {
+    /* palette — "Clinic Light" */
+    --teal-950: #082d2f;
+    --teal-900: #0a3537;
+    --teal-800: #0d3f42;
+    --brand: #0e8a72;
+    --brand-600: #0b7a65;
+    --brand-700: #096a58;
+    --brand-soft: #e4f4ef;
+    --bg: #eef2f2;
+    --card: #ffffff;
+    --ink: #142b2f;
+    --ink-2: #2c4247;
+    --muted: #6b7d82;
+    --faint: #93a4a8;
+    --line: #e4ebeb;
+    --line-2: #edf2f2;
+    --amber: #a96a12;
+    --amber-soft: #fdf0d9;
+    --pink: #b3306a;
+    --pink-soft: #fce7ef;
+    --green: #1d7a4d;
+    --green-soft: #dcf2e4;
+    --red: #b23b3b;
+    --red-soft: #fbeceb;
+    --violet: #6b3fc4;
+    --violet-soft: #eee8fb;
+    --shadow-sm: 0 1px 2px rgba(10, 53, 55, .05);
+    --shadow: 0 1px 2px rgba(10, 53, 55, .04), 0 10px 28px rgba(10, 53, 55, .07);
+    --shadow-lg: 0 24px 60px rgba(8, 45, 47, .22);
+    --r: 16px;
+    --r-sm: 11px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0 0 auto 0; height: 320px; pointer-events: none; z-index: 0;
+    background: radial-gradient(900px 260px at 22% -80px, rgba(14, 138, 114, .10), transparent 70%);
+  }
+  button { font-family: inherit; cursor: pointer; }
+  a { color: inherit; }
+  ::selection { background: rgba(14, 138, 114, .18); }
+
+  /* ───────────────────────── layout ───────────────────────── */
+  .app { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+
+  /* ───────────────────────── sidebar ───────────────────────── */
+  .sidebar {
+    width: 264px; flex: none; position: sticky; top: 0; height: 100vh;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 24px 16px 18px;
+    background: linear-gradient(180deg, var(--teal-800) 0%, var(--teal-900) 55%, var(--teal-950) 100%);
+    color: #cfe3e1;
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, .05);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 22px; }
+  .brand-icon {
+    width: 40px; height: 40px; border-radius: 12px; flex: none;
+    display: grid; place-items: center; font-size: 19px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .07));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 6px 16px rgba(0, 0, 0, .18);
+  }
+  .brand-name { font-size: 16.5px; font-weight: 750; color: #fff; letter-spacing: -.01em; }
+  .brand-sub { font-size: 11.5px; color: rgba(207, 227, 225, .62); margin-top: 2px; }
+
+  .nav { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; flex: 1; }
+  .nav::-webkit-scrollbar { width: 0; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    border: 0; background: transparent; color: #b9d3d0;
+    padding: 11px 12px; border-radius: 11px; font-size: 13.5px; font-weight: 550; text-align: left;
+    transition: background .15s, color .15s;
+  }
+  .nav-item .ico { width: 18px; text-align: center; font-size: 14px; opacity: .8; }
+  .nav-item:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+  .nav-item.active {
+    background: rgba(255, 255, 255, .12); color: #fff; font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09);
+  }
+  .nav-item .grow { flex: 1; }
+  .nav-badge {
+    min-width: 21px; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 750;
+    text-align: center; color: #fff; letter-spacing: .01em;
+  }
+  .nav-badge.amber { background: #d97a2b; box-shadow: 0 2px 8px rgba(217, 122, 43, .35); }
+  .nav-badge.green { background: #2b8a5f; box-shadow: 0 2px 8px rgba(43, 138, 95, .35); }
+  .nav-label {
+    font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
+    color: rgba(255, 255, 255, .32); padding: 18px 12px 7px;
+  }
+  .nav-item.locked { color: rgba(207, 227, 225, .45); }
+  .nav-item.locked:hover { background: rgba(255, 255, 255, .04); color: rgba(207, 227, 225, .7); }
+  .soon {
+    font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700;
+    padding: 2px 6px; border-radius: 5px; background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .55);
+  }
+
+  .side-foot { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .user {
+    display: flex; align-items: center; gap: 10px; padding: 10px;
+    background: rgba(255, 255, 255, .07); border-radius: 12px;
+  }
+  .user .avatar {
+    width: 36px; height: 36px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: linear-gradient(145deg, #1c8f78, #0c6a58); color: #fff; font-weight: 750; font-size: 12.5px;
+  }
+  .user-name { font-size: 12.5px; font-weight: 650; color: #fff; }
+  .user-role { font-size: 10.5px; color: rgba(207, 227, 225, .6); margin-top: 1px; }
+  .panel-switch { display: flex; gap: 6px; }
+  .panel-switch button {
+    flex: 1; border: 1px solid transparent; border-radius: 8px; padding: 7px 6px;
+    font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, .05); color: rgba(207, 227, 225, .62);
+    transition: .15s;
+  }
+  .panel-switch button:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  .panel-switch button.on {
+    background: #6b3fc4; color: #fff; box-shadow: 0 4px 14px rgba(107, 63, 196, .4);
+  }
+  .panel-switch button.on.assistant { background: #1c8f78; box-shadow: 0 4px 14px rgba(28, 143, 120, .4); }
+
+  /* ───────────────────────── main ───────────────────────── */
+  .main { flex: 1; min-width: 0; padding: 26px 30px 48px; }
+  .page-head { display: flex; align-items: flex-start; gap: 18px; flex-wrap: wrap; margin-bottom: 20px; }
+  .page-title { flex: 1 1 360px; min-width: 240px; }
+  .page-title h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.025em; color: #103034; }
+  .page-title p { margin: 5px 0 0; font-size: 13px; color: var(--muted); max-width: 540px; }
+  .head-tools { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .search-wrap {
+    display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line);
+    border-radius: 999px; padding: 0 14px; height: 40px; box-shadow: var(--shadow-sm);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .search-wrap:focus-within { border-color: #a9d5ca; box-shadow: 0 0 0 4px rgba(14, 138, 114, .09); }
+  .search-wrap span { color: var(--faint); font-size: 15px; }
+  .search-wrap input {
+    border: 0; outline: 0; background: transparent; font-size: 13px; width: 160px; color: var(--ink);
+  }
+  .search-wrap input::placeholder { color: #a7b6b9; }
+  .role-chip {
+    font-size: 11.5px; font-weight: 750; padding: 7px 13px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand-700); letter-spacing: .02em;
+  }
+  .role-chip.doctor { background: var(--violet-soft); color: var(--violet); }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: #fff;
+    color: var(--muted); font-size: 15px; display: grid; place-items: center; box-shadow: var(--shadow-sm);
+    transition: .15s;
+  }
+  .icon-btn:hover { color: var(--brand-700); border-color: #bfe0d7; background: #f7fcfb; }
+
+  /* chips */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .chip {
+    border: 1px solid var(--line); background: #fff; color: #5d7075;
+    padding: 8px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
+    box-shadow: var(--shadow-sm); transition: .15s;
+  }
+  .chip .n { opacity: .55; margin-left: 5px; font-weight: 700; }
+  .chip:hover { border-color: #bfe0d7; color: var(--brand-700); }
+  .chip.active {
+    background: var(--brand-600); border-color: var(--brand-600); color: #fff;
+    box-shadow: 0 6px 16px rgba(11, 122, 101, .28);
+  }
+  .chip.active .n { opacity: .8; }
+
+  /* ───────────────────────── cards & table ───────────────────────── */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+
+  .list-head, .person-row {
+    display: grid; align-items: center; gap: 12px;
+    grid-template-columns: minmax(160px, 1.9fr) minmax(112px, 1.1fr) .42fr .8fr .8fr minmax(168px, 1.15fr);
+    padding: 13px 22px;
+  }
+  .list-head {
+    font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: #8a9ca0;
+    background: #fbfcfc; border-bottom: 1px solid var(--line); font-weight: 700;
+    border-radius: var(--r) var(--r) 0 0; white-space: nowrap;
+  }
+  .person-row {
+    cursor: pointer; border-bottom: 1px solid var(--line-2); transition: background .13s;
+    padding-top: 16px; padding-bottom: 16px;
+  }
+  .person-row > * { min-width: 0; }
+  .person-row:hover { background: #fafcfc; }
+  .person-row.open { background: #f7fbfa; }
+  .person-row:last-child { border-bottom: 0; }
+  .person-row.decided .pname { color: #5a6d71; }
+  .person-cell { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .chev {
+    color: #a9b8bb; font-size: 10px; transition: transform .18s; flex: none; width: 12px;
+    display: inline-block; transform-origin: 50% 50%;
+  }
+  .person-row.open .chev { transform: rotate(90deg); color: var(--brand-600); }
+  .pname {
+    font-size: 14.5px; font-weight: 700; color: var(--ink); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .pname.unknown { color: var(--muted); font-weight: 600; font-style: italic; }
+  .phone-cell { font-size: 13px; color: #4b6167; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .calls-cell { font-size: 14px; font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .last-cell { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .decision { display: flex; gap: 7px; justify-content: flex-end; }
+  .decision .btn { padding: 6px 11px; font-size: 12px; }
+
+  /* badges */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 750;
+    letter-spacing: .06em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px;
+    white-space: nowrap;
+  }
+  .badge.open { background: var(--amber-soft); color: var(--amber); }
+  .badge.approved, .badge.confirmed, .badge.done { background: var(--green-soft); color: var(--green); }
+  .badge.declined, .badge.cancelled, .badge.no_answer, .badge.expired { background: #eef1f2; color: #64777b; }
+  .badge.urgent, .badge.emergency { background: var(--pink-soft); color: var(--pink); }
+  .badge.pending, .badge.calling, .badge.reschedule, .badge.unconfirmed { background: var(--violet-soft); color: var(--violet); }
+
+  /* buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 1px solid transparent; border-radius: 10px; padding: 9px 15px;
+    font-size: 13px; font-weight: 700; text-decoration: none; transition: .15s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn.approve { background: #2f7d5d; color: #fff; box-shadow: 0 4px 12px rgba(47, 125, 93, .26); }
+  .btn.approve:hover { background: #276a4f; }
+  .btn.decline { background: #fff; color: var(--red); border-color: #f0c9c9; }
+  .btn.decline:hover { background: var(--red-soft); }
+  .btn.brand { background: var(--brand-600); color: #fff; box-shadow: 0 6px 18px rgba(11, 122, 101, .28); }
+  .btn.brand:hover { background: var(--brand-700); }
+  .btn.ghost { background: #fff; border-color: var(--line); color: #5d7075; }
+  .btn.ghost:hover { border-color: #bfe0d7; color: var(--brand-700); background: #f7fcfb; }
+  .btn.call { background: #e9f1fb; color: #2b6cb0; }
+  .btn.block { width: 100%; }
+  .btn.sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+
+  /* ───────────────────────── expanded person ───────────────────────── */
+  .person-detail { padding: 0 18px 20px; background: #f7fbfa; border-bottom: 1px solid var(--line-2); }
+  .detail-card {
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow-sm); padding: 16px 16px 18px;
+  }
+  .calls-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
+  .call-row {
+    display: grid; grid-template-columns: minmax(160px, auto) 1fr auto; align-items: center; gap: 14px;
+    border: 0; background: transparent; text-align: left; padding: 10px 12px; border-radius: 9px;
+    font-size: 13px; color: var(--ink-2); transition: background .13s;
+  }
+  .call-row:hover { background: #f6fafa; }
+  .call-row.active { background: var(--brand-soft); }
+  .call-row .c-name { font-weight: 700; color: #1a3a3d; white-space: nowrap; }
+  .call-row .c-sum { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .call-row .c-msgs { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+
+  .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+
+  .convo-card { border: 1px solid var(--line-2); border-radius: 12px; background: #fff; overflow: hidden; }
+  .convo-head {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    border-bottom: 1px solid var(--line-2); background: #fbfcfc;
+  }
+  .convo-head h3 { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #7b8e92; font-weight: 750; }
+  .seg { margin-left: auto; display: flex; gap: 4px; background: #eef3f3; padding: 3px; border-radius: 999px; }
+  .seg button {
+    border: 0; background: transparent; border-radius: 999px; padding: 5px 12px;
+    font-size: 11.5px; font-weight: 700; color: #70848a; transition: .15s;
+  }
+  .seg button.on { background: var(--brand-600); color: #fff; box-shadow: 0 2px 8px rgba(11, 122, 101, .25); }
+  .seg button:disabled { opacity: .4; cursor: not-allowed; }
+
+  .bubbles { padding: 16px 18px 18px; max-height: 460px; overflow-y: auto; }
+  .bubbles::-webkit-scrollbar { width: 8px; }
+  .bubbles::-webkit-scrollbar-thumb { background: #dde7e7; border-radius: 8px; }
+  .bubble {
+    max-width: 80%; padding: 10px 14px; border-radius: 15px; font-size: 13px; line-height: 1.55;
+    margin: 9px 0; word-wrap: break-word; box-shadow: 0 1px 2px rgba(10, 53, 55, .05);
+  }
+  .bubble.bot { background: #f0f4f4; color: #24393d; border-bottom-left-radius: 5px; margin-right: auto; }
+  .bubble.caller { background: #ddf1e5; color: #17402a; border-bottom-right-radius: 5px; margin-left: auto; }
+  .bubble .lang-tag {
+    display: block; font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase;
+    opacity: .45; margin-top: 5px; font-weight: 700;
+  }
+  .earlier {
+    display: block; margin: 2px auto 8px; border: 0; background: transparent;
+    color: var(--brand-600); font-size: 12px; font-weight: 650; padding: 6px 10px; border-radius: 8px;
+  }
+  .earlier:hover { background: var(--brand-soft); }
+
+  .side-panel { display: flex; flex-direction: column; gap: 12px; }
+  .panel-card { border: 1px solid var(--line-2); border-radius: 12px; background: #fff; padding: 14px 15px; }
+  .panel-card h4 {
+    margin: 0 0 8px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase;
+    color: #7b8e92; font-weight: 750;
+  }
+  .req { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #e8efef; font-size: 12.5px; }
+  .req:last-child { border-bottom: 0; padding-bottom: 0; }
+  .req span { color: #6b7d82; flex: none; }
+  .req b { font-weight: 650; color: #1d3a3e; text-align: right; }
+  .summary-body {
+    background: #f6f9f9; border-radius: 10px; padding: 12px 13px; font-size: 12.5px; line-height: 1.6;
+    color: #33494d; white-space: pre-wrap;
+  }
+  .summary-body.empty { color: var(--faint); font-style: italic; }
+  .panel-actions { display: flex; gap: 9px; }
+  .panel-actions .btn { flex: 1; }
+  .note {
+    font-size: 11.5px; color: var(--amber); background: var(--amber-soft);
+    border-radius: 9px; padding: 8px 10px; line-height: 1.45;
+  }
+
+  /* ───────────────────────── confirmed patients ───────────────────────── */
+  .patients-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .list-card { background: #fff; border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+  .list-card .list-head2 {
+    display: grid; grid-template-columns: 1fr auto; padding: 12px 16px;
+    font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: #8a9ca0; font-weight: 700;
+    background: #fbfcfc; border-bottom: 1px solid var(--line);
+  }
+  .patient-row {
+    display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center;
+    width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer;
+    padding: 13px 16px; border-bottom: 1px solid var(--line-2); border-left: 3px solid transparent;
+    transition: background .13s;
+  }
+  .patient-row:hover { background: #fafcfc; }
+  .patient-row.active { background: #f2f9f7; border-left-color: var(--brand-600); }
+  .patient-row:last-child { border-bottom: 0; }
+  .patient-row .pr-name { font-size: 13.5px; font-weight: 700; color: #1a3a3d; }
+  .patient-row .pr-phone { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .patient-row .pr-since { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+
+  .patient-head {
+    display: flex; align-items: center; gap: 16px; padding: 18px 20px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .avatar.lg {
+    width: 54px; height: 54px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: linear-gradient(145deg, #1c8f78, #0c6a58); color: #fff; font-weight: 750; font-size: 17px;
+    box-shadow: 0 6px 18px rgba(12, 106, 88, .25);
+  }
+  .patient-head h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.015em; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .patient-head .meta { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+  .patient-head .head-actions { margin-left: auto; display: flex; gap: 8px; }
+
+  .facts {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
+    padding: 16px 20px; border-bottom: 1px solid var(--line-2);
+  }
+  .fact span { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #8a9ca0; font-weight: 700; margin-bottom: 4px; }
+  .fact b { font-size: 13px; font-weight: 650; color: #1d3a3e; line-height: 1.45; }
+
+  .patient-body { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .patient-body .convo-card { border-color: var(--line); }
+
+  /* ───────────────────────── reminder table ───────────────────────── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: #8a9ca0;
+    padding: 13px 18px; background: #fbfcfc; border-bottom: 1px solid var(--line); white-space: nowrap; font-weight: 700;
+  }
+  td { padding: 14px 18px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: #fafcfc; }
+  td .sub { color: var(--muted); font-size: 11.5px; margin-top: 3px; }
+  .said { display: none; color: #4b6167; }
+  .t-name { font-weight: 700; color: #1a3a3d; }
+
+  /* Outbound workspace */
+  .outbound-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr); gap: 16px; align-items: stretch; }
+  .outbound-card { padding: 22px; }
+  .outbound-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .outbound-head h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
+  .outbound-sub { color: var(--muted); font-size: 12.5px; line-height: 1.55; margin: 6px 0 0; }
+  .outbound-kicker { color: var(--brand-700); font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; margin-bottom: 7px; }
+  .outbound-pill { display: inline-flex; align-items: center; flex-shrink: 0; padding: 5px 9px; border-radius: 999px; background: #eff4f3; color: #607977; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+  .outbound-pill.ready { color: #116f5b; background: #e4f5ee; }
+  .outbound-file { margin: 18px 0 14px; padding: 17px; background: #f7faf9; border: 1px dashed #b5d4cd; border-radius: 12px; }
+  .outbound-file input { width: 100%; font-size: 12px; color: #526c6c; }
+  .outbound-file input::file-selector-button { border: 1px solid #c8dbd6; border-radius: 8px; background: white; color: #1b514a; font-weight: 700; padding: 8px 11px; margin-right: 10px; cursor: pointer; }
+  .outbound-file p { margin: 10px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .outbound-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .outbound-notice { background: #fff8e8; color: #785b24; border: 1px solid #f1dfb5; border-radius: 12px; padding: 12px 15px; font-size: 12px; line-height: 1.55; margin: 0 0 16px; }
+  .outbound-list { margin: 16px 0; padding: 0; list-style: none; display: grid; gap: 10px; color: #526a6b; font-size: 12.5px; }
+  .outbound-list li::before { content: "✓"; color: #87a69e; font-weight: 800; margin-right: 8px; }
+  .outbound-results { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f1f8f5; font-size: 12px; color: #365f52; }
+  .outbound-results ul { margin: 8px 0 0; padding-left: 20px; }
+  .outbound-table { margin-top: 16px; overflow: hidden; }
+  .outbound-table-head { padding: 20px 22px 15px; }
+  .outbound-table .actions-cell { white-space: nowrap; }
+  .outbound-empty { margin: 0 22px; padding: 32px 20px; text-align: center; border: 1px dashed #d9e8e4; border-radius: 12px; background: #fafdfc; }
+  .outbound-empty-icon { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto 12px; border-radius: 12px; background: #e8f5f0; font-size: 19px; }
+  .outbound-empty h3 { margin: 0; color: var(--ink); font-size: 14px; }
+  .outbound-empty p { margin: 6px 0 16px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .outbound-foot { padding: 12px 22px 18px; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+  .outbound-future { margin-top: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .outbound-future-item { padding: 16px; }
+  .outbound-future-item b { display: block; color: var(--ink); font-size: 12.5px; margin: 9px 0 4px; }
+  .outbound-history { margin-top: 16px; padding: 22px; }
+  .outbound-history-call { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .outbound-history-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; background: #f7faf9; color: #526a6b; font-size: 12px; }
+  .outbound-history-summary { margin: 14px 16px; padding: 12px; border-radius: 10px; background: #f6f9f9; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    .outbound-grid, .outbound-future { grid-template-columns: 1fr; }
+    .outbound-card { padding: 18px; }
+  }
+
+  /* Doctor-approved answers */
+  .answers-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .answers-top .chips { margin: 0; flex: 1; }
+  .answers-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+  .answer-list { display: flex; flex-direction: column; gap: 10px; }
+  .answer-item, .answer-editor { padding: 17px 19px; }
+  .answer-item h3, .answer-editor h3 { margin: 0; color: var(--ink); font-size: 14px; }
+  .answer-item-head { display: flex; gap: 12px; align-items: start; justify-content: space-between; }
+  .answer-item p { margin: 10px 0 0; color: #4b6167; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .answer-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .answer-tag { background: var(--brand-soft); color: var(--brand-700); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+  .answer-editor p { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .answer-editor label { margin-top: 14px; }
+  .answer-editor .field { margin-bottom: 0; }
+  .answer-editor textarea { min-height: 115px; resize: vertical; font-family: inherit; line-height: 1.5; }
+  .answer-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 17px; }
+  .answer-notice { margin: 0 0 16px; }
+  .answer-error { color: var(--red); font-size: 12px; margin-top: 12px; white-space: pre-wrap; }
+
+  /* ───────────────────────── empty / loading ───────────────────────── */
+  .empty { text-align: center; padding: 64px 20px; color: var(--muted); }
+  .empty .big { font-size: 40px; opacity: .5; }
+  .empty h3 { margin: 12px 0 5px; color: var(--ink); font-size: 16px; }
+  .empty p { margin: 0; font-size: 13px; }
+  .loading { padding: 26px; color: var(--faint); font-size: 13px; text-align: center; }
+
+  .foot { text-align: center; color: #93a4a8; font-size: 11.5px; margin-top: 26px; line-height: 1.7; }
+
+  /* ───────────────────────── login ───────────────────────── */
+  .overlay {
+    position: fixed; inset: 0; z-index: 80; display: none; place-items: center; padding: 20px;
+    background: radial-gradient(900px 500px at 50% 0%, rgba(13, 63, 66, .55), rgba(8, 45, 47, .72));
+    backdrop-filter: blur(6px);
+  }
+  .overlay.show { display: grid; }
+  .login-card {
+    width: 100%; max-width: 400px; background: #fff; border-radius: 20px; padding: 30px 28px 26px;
+    box-shadow: var(--shadow-lg);
+  }
+  .login-brand { display: flex; align-items: center; gap: 11px; margin-bottom: 22px; }
+  .login-brand .brand-icon {
+    background: linear-gradient(145deg, #13947c, #0a6b59); box-shadow: 0 8px 20px rgba(10, 107, 89, .28);
+  }
+  .login-brand b { display: block; font-size: 14.5px; color: var(--ink); }
+  .login-brand span { font-size: 11.5px; color: var(--muted); }
+  .login-card h2 { margin: 0 0 6px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+  .login-card > p { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  label { display: block; font-size: 11.5px; font-weight: 700; color: #63767b; margin: 0 0 6px; letter-spacing: .02em; }
+  .field {
+    width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px;
+    font-size: 13.5px; margin-bottom: 14px; outline: 0; transition: .15s; background: #fcfdfd;
+  }
+  .field:focus { border-color: #a9d5ca; box-shadow: 0 0 0 4px rgba(14, 138, 114, .09); background: #fff; }
+  .err { color: var(--red); font-size: 12.5px; min-height: 17px; margin-bottom: 8px; }
+
+  /* toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(24px);
+    opacity: 0; pointer-events: none; z-index: 90; max-width: min(90vw, 460px);
+    background: #12373a; color: #fff; padding: 12px 20px; border-radius: 12px;
+    font-size: 13px; font-weight: 600; box-shadow: 0 16px 40px rgba(8, 45, 47, .35);
+    transition: opacity .22s, transform .22s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.bad { background: #a13a3a; }
+
+  /* ───────────────────────── responsive ───────────────────────── */
+  @media (max-width: 1200px) {
+    /* drop the "Calls" column so nothing is clipped */
+    .list-head, .person-row {
+      grid-template-columns: minmax(150px, 1.8fr) minmax(108px, 1.05fr) .8fr .8fr minmax(156px, 1.1fr);
+    }
+    .calls-cell, .h-calls { display: none; }
+  }
+  @media (max-width: 1000px) {
+    /* drop "Last call" as well */
+    .list-head, .person-row {
+      grid-template-columns: minmax(140px, 1.7fr) minmax(104px, 1fr) .8fr minmax(152px, 1.05fr);
+    }
+    .last-cell, .h-last { display: none; }
+  }
+  @media (max-width: 1180px) {
+    .detail-grid { grid-template-columns: 1fr; }
+    .patients-grid { grid-template-columns: 1fr; }
+    .answers-layout { grid-template-columns: 1fr; }
+    .bubbles { max-height: none; }
+  }
+  @media (max-width: 1200px) {
+    th, td { padding: 12px 12px; }
+    .r-attempts { display: none; }
+  }
+  @media (max-width: 1150px) {
+    /* the "what the patient said" column moves under the patient name */
+    .r-said { display: none; }
+    .said { display: block; }
+  }
+  @media (max-width: 900px) {
+    .app { flex-direction: column; }
+    .sidebar {
+      position: static; width: auto; height: auto; flex-direction: row; align-items: center;
+      gap: 12px; padding: 12px 14px; overflow-x: auto;
+    }
+    .brand { padding: 0; }
+    .brand-sub { display: none; }
+    .nav { flex-direction: row; gap: 4px; overflow: visible; flex: none; }
+    .nav-item { padding: 9px 12px; white-space: nowrap; }
+    .nav-item .grow { flex: none; }
+    .nav-label, .nav-item.locked, .user { display: none; }
+    .side-foot { margin: 0; flex: none; }
+    .panel-switch button { white-space: nowrap; }
+    .main { padding: 18px 14px 40px; }
+    .page-title h1 { font-size: 22px; }
+    .head-tools { margin-left: 0; width: 100%; }
+    .search-wrap { flex: 1; }
+    .search-wrap input { width: 100%; }
+    .list-head { display: none; }
+    .person-row {
+      grid-template-columns: 1fr auto; grid-template-areas: "person status" "phone phone" "calls decision";
+      gap: 8px 12px; padding: 14px 16px;
+    }
+    .person-cell { grid-area: person; }
+    .phone-cell { grid-area: phone; }
+    .calls-cell { grid-area: calls; }
+    .calls-cell::before { content: "Calls: "; font-weight: 500; color: var(--muted); }
+    .last-cell { display: none; }
+    .status-cell { grid-area: status; justify-self: end; }
+    .decision { grid-area: decision; }
+    .person-detail { padding: 0 10px 16px; }
+    .detail-card { padding: 12px; }
+    .call-row { grid-template-columns: 1fr auto; }
+    .call-row .c-sum { display: none; }
+    .patients-grid { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: 1fr; gap: 12px; }
+    .patient-head { flex-wrap: wrap; }
+    .patient-head .head-actions { margin-left: 0; width: 100%; }
+    .bubbles { max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ── sidebar ── -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">🦴</div>
+      <div>
+        <div class="brand-name">Clinic Desk</div>
+        <div class="brand-sub">Dr. Pushpak Samal</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-view="people">
+        <span class="ico">👥</span><span class="grow">People</span>
+        <span class="nav-badge amber" id="badgeOpen">0</span>
+      </button>
+      <button class="nav-item" data-view="patients">
+        <span class="ico">✅</span><span class="grow">Confirmed patients</span>
+        <span class="nav-badge green" id="badgeApproved">0</span>
+      </button>
+      <button class="nav-item" data-view="reminders">
+        <span class="ico">🗓</span><span class="grow">Reminder calls</span>
+      </button>
+
+      <div class="nav-label" id="doctorLabel">Doctor only</div>
+      <div id="doctorNav">
+        <button class="nav-item" data-view="outbound-import">
+          <span class="ico">📤</span><span class="grow">Outbound workspace</span>
+        </button>
+        <button class="nav-item" data-view="answers">
+          <span class="ico">💬</span><span class="grow">Approved answers</span>
+        </button>
+        <button class="nav-item locked" data-act="soon" title="Comes with the bot-config phase">
+          <span class="ico">❓</span><span class="grow">Unanswered questions</span><span class="soon">soon</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="side-foot">
+      <div class="user">
+        <div class="avatar" id="userAvatar">PS</div>
+        <div>
+          <div class="user-name" id="userName">Dr. Pushpak Samal</div>
+          <div class="user-role" id="userRole">Assistant</div>
+        </div>
+      </div>
+      <div class="panel-switch" id="panelSwitch">
+        <button data-panel="doctor">Doctor panel</button>
+        <button data-panel="assistant" class="on assistant">Assistant panel</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── main ── -->
+  <main class="main">
+    <header class="page-head">
+      <div class="page-title">
+        <h1 id="pageTitle">People</h1>
+        <p id="pageSub">One row per person. Open a row to read every call, the conversation and the requests.</p>
+      </div>
+      <div class="head-tools">
+        <div class="search-wrap">
+          <span>⌕</span>
+          <input id="search" type="search" placeholder="Search name or phone" autocomplete="off">
+        </div>
+        <span class="role-chip" id="roleChip">Assistant</span>
+        <button class="icon-btn" id="refreshBtn" title="Refresh">⟳</button>
+        <button class="icon-btn" id="signOutBtn" title="Sign out">⏻</button>
+      </div>
+    </header>
+
+    <div class="chips" id="chips"></div>
+    <section id="view"></section>
+
+    <p class="foot">
+      Approve = the person becomes a confirmed patient · Decline = personal data is removed, the number is kept.<br>
+      Live data from the voice agent · auto-refresh every 20 seconds.
+    </p>
+  </main>
+</div>
+
+<!-- ── login ── -->
+<div class="overlay" id="loginOverlay">
+  <form class="login-card" id="loginForm">
+    <div class="login-brand">
+      <div class="brand-icon">🦴</div>
+      <div><b>Clinic Desk</b><span>Voice dashboard</span></div>
+    </div>
+    <h2>Staff sign in</h2>
+    <p>Enter the clinic admin key to open the dashboard.</p>
+    <label for="keyInput">Admin key</label>
+    <input class="field" id="keyInput" type="password" autocomplete="current-password" placeholder="ADMIN_API_KEY" required>
+    <label for="apiInput">Server address</label>
+    <input class="field" id="apiInput" type="url" placeholder="https://xxxx.ngrok-free.app" required>
+    <div class="err" id="loginErr"></div>
+    <button class="btn brand block" type="submit">Open dashboard</button>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  /* ───────────────────────── config ───────────────────────── */
+  const DEFAULT_API = "https://1904-49-37-113-184.ngrok-free.app";
+  const savedApi = (localStorage.getItem("apiBase") || "").replace(/\/dashboard\/?$/, "").replace(/\/voice\.html$/i, "");
+  const oldApi = "https://1ff6-49-37-113-205.ngrok-free.app";
+  if (savedApi === oldApi) localStorage.setItem("apiBase", DEFAULT_API);
+  const REFRESH_MS = 20000;
+  const MAX_BUBBLES = 8;              // show the last N lines first, with "earlier messages" above
+
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    key: sessionStorage.getItem("adminKey") || "",
+    // api: savedApi && savedApi !== oldApi ? savedApi : DEFAULT_API,
+    api: location.hostname === "voice.indiahealthsystem.com" ? location.origin : (savedApi && savedApi !== oldApi ? savedApi : DEFAULT_API),
+    view: "people",
+    panel: "assistant",               // assistant | doctor
+    filter: "open",                   // open | approved | declined | all
+    search: "",
+    openCaller: null,                 // people: expanded person id
+    patientId: null,                  // patients: selected person id
+    callIndex: {},                    // per-person selected call
+    lang: "en",                       // en | orig
+    showAll: {},                      // per-call "show earlier" flag
+    details: {},                      // cache: caller_id -> detail JSON
+    pendingDetail: new Set(),         // caller ids currently being fetched
+    answerConfig: null,
+    answerCategory: "injury_guidance",
+    answerEdit: null,
+    answerLoading: false,
+    answerError: "",
+    answerSaving: false,
+    importFile: null,
+    importing: false,
+    importResult: null,
+    manualOpen: false,
+    manualEditId: null,
+    manualSaving: false,
+    outboundHistoryId: null,
+    outboundHistoryLoading: false,
+    outboundHistoryError: "",
+    outboundHistoryCalls: [],
+    outboundHistoryLang: "orig",
+    manualDraft: {
+      name: "", phone: "", appointment_at: "", scheduled_call_at: "",
+      reminder_message: "", age: "", injury_details: "", language: "",
+      consent: false,
+    },
+    data: { overview: null, callers: [], callbacks: [], reminders: [] },
+    timer: null,
+    loading: false,
+  };
+
+  /* ───────────────────────── helpers ───────────────────────── */
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const initials = (name) => (name || "?").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+  const label = (s) => String(s || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const IST = "Asia/Kolkata";
+
+  function fmtDate(iso) {
+    if (!iso) return "–";
+    return new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: IST });
+  }
+  function fmtDateTime(iso) {
+    if (!iso) return "–";
+    return new Date(iso).toLocaleString("en-IN", {
+      day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: IST,
+    });
+  }
+  function fmtPhone(p) {
+    const raw = String(p || "").trim();
+    const m = /^\+91(\d{5})(\d{5})$/.exec(raw.replace(/[^\d+]/g, ""));
+    return m ? "+91 " + m[1] + " " + m[2] : (raw || "–");
+  }
+  function toast(msg, bad) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = "toast show" + (bad ? " bad" : "");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { t.className = "toast"; }, 3200);
+  }
+  function setConn() { /* connection state shown through toasts; kept for symmetry */ }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(state.api.replace(/\/$/, "") + path, {
+      ...opts,
+      headers: {
+        "X-API-Key": state.key,
+        "ngrok-skip-browser-warning": "1",
+        ...(opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
+      },
+    });
+    if (res.status === 401) { signOut("Wrong admin key."); throw new Error("401"); }
+    if (res.status === 503) throw new Error("Admin API is off (ADMIN_API_KEY is not set on the server).");
+    if (!res.ok) {
+      let detail = "";
+      try { detail = (await res.json()).detail; } catch (e) { /* ignore */ }
+      throw new Error(detail || "Request failed (" + res.status + ")");
+    }
+    return res.json();
+  }
+
+  /* ───────────────────────── sign in / out ───────────────────────── */
+  function showLogin(msg) {
+    $("apiInput").value = state.api;
+    $("loginErr").textContent = msg || "";
+    $("loginOverlay").classList.add("show");
+    setTimeout(() => $("keyInput").focus(), 60);
+  }
+  function signOut(msg) {
+    sessionStorage.removeItem("adminKey");
+    state.key = "";
+    state.answerConfig = null;
+    state.answerEdit = null;
+    state.manualOpen = false;
+    state.manualEditId = null;
+    state.manualDraft = emptyManualDraft();
+    state.outboundHistoryId = null;
+    state.outboundHistoryCalls = [];
+    state.outboundHistoryError = "";
+    state.outboundHistoryLang = "orig";
+    clearInterval(state.timer);
+    showLogin(msg);
+  }
+
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    state.key = $("keyInput").value.trim();
+    try {
+      state.api = new URL($("apiInput").value.trim()).origin;
+    } catch (err) {
+      $("loginErr").textContent = "Enter a full address, like https://xxxx.ngrok-free.app";
+      return;
+    }
+    try {
+      await api("/staff/overview");
+      sessionStorage.setItem("adminKey", state.key);
+      localStorage.setItem("apiBase", state.api);
+      $("loginOverlay").classList.remove("show");
+      $("keyInput").value = "";
+      start();
+    } catch (err) {
+      if (err.message !== "401") $("loginErr").textContent = "Could not connect: " + err.message;
+    }
+  });
+  $("signOutBtn").addEventListener("click", () => {
+    if (leaveAnswerEditor()) signOut("");
+  });
+  $("refreshBtn").addEventListener("click", () => load(true));
+
+  /* ───────────────────────── data ───────────────────────── */
+  async function load(manual) {
+    if (state.loading) return;
+    state.loading = true;
+    try {
+      const [overview, callers, callbacks, reminders] = await Promise.all([
+        api("/staff/overview"),
+        api("/staff/callers?limit=500"),
+        api("/staff/callbacks?limit=300"),
+        api("/appointments"),
+      ]);
+      state.data = { overview, callers, callbacks, reminders };
+
+      // refresh only the open conversation, so the page does not flicker
+      const toRefresh = new Set([state.openCaller, state.patientId].filter(Boolean));
+      for (const id of toRefresh) {
+        try { state.details[id] = await api("/staff/callers/" + id); } catch (e) { /* keep the old copy */ }
+      }
+
+      render();
+      if (manual) toast("Refreshed");
+    } catch (err) {
+      if (err.message === "401") return;
+      if (manual) toast(err.message, true);
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  function start() {
+    load();
+    clearInterval(state.timer);
+    state.timer = setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+  }
+
+  /* ───────────────────────── derived helpers ───────────────────────── */
+  function counts() {
+    const list = state.data.callers || [];
+    return {
+      open: list.filter((c) => c.status === "open").length,
+      approved: list.filter((c) => c.status === "approved").length,
+      declined: list.filter((c) => c.status === "declined").length,
+      all: list.length,
+    };
+  }
+  function dobFor(phone) {
+    const cb = (state.data.callbacks || []).find((c) => c.phone === phone && c.date_of_birth);
+    return cb ? cb.date_of_birth : null;
+  }
+  function searchMatch(obj, fields) {
+    const q = state.search.trim().toLowerCase();
+    if (!q) return true;
+    return fields.some((f) => String(obj[f] ?? "").toLowerCase().includes(q));
+  }
+  function detailOf(id) { return state.details[id] || null; }
+
+  async function ensureDetail(id) {
+    if (!id || state.details[id] || state.pendingDetail.has(id)) return;
+    state.pendingDetail.add(id);
+    try {
+      state.details[id] = await api("/staff/callers/" + id);
+      render();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      state.pendingDetail.delete(id);
+    }
+  }
+  function callsOf(detail) {
+    // backend returns newest first; show them oldest → newest as "Call 1, Call 2 …"
+    return detail && detail.calls ? [...detail.calls].reverse() : [];
+  }
+  function activeCallIndex(id) {
+    const calls = callsOf(detailOf(id));
+    if (!calls.length) return 0;
+    const i = state.callIndex[id];
+    return Number.isInteger(i) && i >= 0 && i < calls.length ? i : calls.length - 1;
+  }
+
+  /* ───────────────────────── render ───────────────────────── */
+  const VIEW_META = {
+    people: ["People", "One row per person. Open a row to read every call, the conversation and the requests."],
+    patients: ["Confirmed patients", "After approval the person appears here with all details, the summary and the full chat."],
+    reminders: ["Reminder calls", "Appointment reminder calls placed by the agent, with what the patient said."],
+    "outbound-import": ["Outbound workspace", "Import appointments, review patients and manage reminder calls."],
+    answers: ["Approved answers", "Add or edit the information the doctor approves for the voice agent."],
+  };
+
+  function render() {
+    // nav badges
+    const c = counts();
+    $("badgeOpen").textContent = c.open;
+    $("badgeApproved").textContent = c.approved;
+
+    // page head
+    const meta = VIEW_META[state.view];
+    $("pageTitle").textContent = meta[0];
+    $("pageSub").textContent = meta[1];
+
+    // role chip
+    const chip = $("roleChip");
+    chip.textContent = state.panel === "doctor" ? "Doctor" : "Assistant";
+    chip.classList.toggle("doctor", state.panel === "doctor");
+
+    // sidebar visibility
+    $("doctorLabel").style.display = state.panel === "doctor" ? "" : "none";
+    $("doctorNav").style.display = state.panel === "doctor" ? "" : "none";
+    $("userRole").textContent = state.panel === "doctor" ? "Doctor (admin)" : "Assistant";
+    $("userName").textContent = state.panel === "doctor" ? "Dr. Pushpak Samal" : "Clinic Assistant";
+    $("userAvatar").textContent = state.panel === "doctor" ? "PS" : "CA";
+
+    document.querySelectorAll(".nav-item[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
+    document.querySelectorAll(".panel-switch button").forEach((b) => b.classList.toggle("on", b.dataset.panel === state.panel));
+
+    // chips only on People
+    const chips = $("chips");
+    if (state.view === "people") {
+      chips.style.display = "";
+      const n = counts();
+      chips.innerHTML = [
+        ["open", "Open", n.open], ["approved", "Approved", n.approved],
+        ["declined", "Declined", n.declined], ["all", "All", n.all],
+      ].map(([f, text, count]) =>
+        `<button class="chip${state.filter === f ? " active" : ""}" data-act="filter" data-f="${f}">${text}<span class="n">${count}</span></button>`
+      ).join("");
+    } else {
+      chips.style.display = "none";
+      chips.innerHTML = "";
+    }
+
+    const v = $("view");
+    $("search").closest(".search-wrap").style.display = ["answers", "outbound-import"].includes(state.view) ? "none" : "";
+    if (state.view === "people") v.innerHTML = peopleView();
+    else if (state.view === "patients") v.innerHTML = patientsView();
+    else if (state.view === "reminders") v.innerHTML = remindersView();
+    else if (state.view === "outbound-import") {
+      // Preserve focus and the in-progress draft during background refresh.
+      const form = $("manualForm");
+      if (!state.manualOpen || !form || !form.contains(document.activeElement) || state.manualSaving) v.innerHTML = outboundImportView();
+    }
+    else if (state.view === "answers") {
+      // Keep the form in the DOM during background refreshes, so a draft is never erased.
+      if (!state.answerEdit || !$("answerForm")) v.innerHTML = answersView();
+    }
+
+    // the patient detail is fetched the first time it is shown
+    if (state.view === "patients" && state.patientId) ensureDetail(state.patientId);
+  }
+
+  /* ── people ── */
+  function peopleView() {
+    let rows = (state.data.callers || []).filter((c) => state.filter === "all" || c.status === state.filter);
+    rows = rows.filter((c) => searchMatch(c, ["name", "phone"]));
+
+    if (!rows.length) {
+      const text = state.filter === "open" ? "No new callers are waiting. Everyone has been reviewed." : "Nothing matches this filter.";
+      return emptyState("🌿", state.filter === "open" ? "All caught up" : "Nothing here", text);
+    }
+
+    return `<div class="card">
+      <div class="list-head">
+        <span>Person</span><span>Phone</span><span class="h-calls">Calls</span><span class="h-last">Last call</span><span>Status</span><span style="text-align:right">Decision</span>
+      </div>
+      ${rows.map(personRow).join("")}
+    </div>`;
+  }
+
+  function personRow(c) {
+    const isOpen = state.openCaller === c.id;
+    const decided = c.status === "approved" || c.status === "declined";
+    const actions = decided
+      ? `<button class="btn ghost sm" data-act="toggle-caller" data-id="${c.id}">View</button>`
+      : `<button class="btn approve" data-act="approve-person" data-id="${c.id}">Approve</button>
+         <button class="btn decline" data-act="decline-person" data-id="${c.id}">Decline</button>`;
+
+    return `<div class="person ${isOpen ? "open" : ""}">
+      <div class="person-row${isOpen ? " open" : ""}${decided ? " decided" : ""}" data-act="toggle-caller" data-id="${c.id}">
+        <div class="cell person-cell">
+          <span class="chev">▶</span>
+          <span class="pname${c.name ? "" : " unknown"}">${esc(c.name || "Unknown caller")}</span>
+        </div>
+        <div class="cell phone-cell">${esc(fmtPhone(c.phone))}</div>
+        <div class="cell calls-cell">${esc(c.total_calls)}</div>
+        <div class="cell last-cell">${esc(fmtDate(c.last_call_at))}</div>
+        <div class="cell status-cell"><span class="badge ${esc(c.status)}">${esc(label(c.status))}</span></div>
+        <div class="cell decision">${actions}</div>
+      </div>
+      ${isOpen ? `<div class="person-detail">${personDetail(c)}</div>` : ""}
+    </div>`;
+  }
+
+  function personDetail(c) {
+    const d = detailOf(c.id);
+    if (!d) return `<div class="detail-card"><div class="loading">Loading the conversation…</div></div>`;
+
+    const calls = callsOf(d);
+    const idx = activeCallIndex(c.id);
+    const call = calls[idx];
+    if (!call) return `<div class="detail-card"><div class="loading">No calls saved for this person yet.</div></div>`;
+
+    return `<div class="detail-card">
+      ${callsList(c.id, calls, idx)}
+      <div class="detail-grid">
+        ${convoCard(c.id, call)}
+        <aside class="side-panel">
+          ${requestsCard(call)}
+          ${summaryCard(call)}
+          ${decisionCard(c)}
+        </aside>
+      </div>
+    </div>`;
+  }
+
+  function callsList(id, calls, activeIdx) {
+    return `<div class="calls-list">
+      ${calls.map((call, i) => {
+        const summary = call.summary ? String(call.summary).replace(/\s+/g, " ").slice(0, 120) : "No summary saved";
+        return `<button class="call-row${i === activeIdx ? " active" : ""}" data-act="pick-call" data-id="${id}" data-i="${i}">
+          <span class="c-name">Call ${i + 1} · ${esc(fmtDateTime(call.started_at))}</span>
+          <span class="c-sum">${esc(summary)}</span>
+          <span class="c-msgs">${(call.messages || []).length} messages</span>
+        </button>`;
+      }).join("")}
+    </div>`;
+  }
+
+  function convoCard(id, call) {
+    const msgs = call.messages || [];
+    const key = call.call_id;
+    const showAll = !!state.showAll[key];
+    const shown = showAll ? msgs : msgs.slice(-MAX_BUBBLES);
+    const hidden = msgs.length - shown.length;
+    const hasEn = msgs.some((m) => m.text_en);
+
+    const seg = `<div class="seg">
+      <button data-act="lang" data-lang="en" class="${state.lang === "en" ? "on" : ""}" ${hasEn ? "" : "disabled"}>English</button>
+      <button data-act="lang" data-lang="orig" class="${state.lang === "orig" ? "on" : ""}">Original</button>
+    </div>`;
+
+    const bubbles = shown.map((m) => {
+      const text = state.lang === "en" ? (m.text_en || m.text) : m.text;
+      const tag = state.lang === "en" && !m.text_en && m.language && m.language !== "en"
+        ? `<span class="lang-tag">${esc(m.language)} · not translated</span>` : "";
+      return `<div class="bubble ${m.role === "bot" ? "bot" : "caller"}">${esc(text)}${tag}</div>`;
+    }).join("") || `<div class="loading">No lines saved for this call.</div>`;
+
+    const earlier = hidden > 0
+      ? `<button class="earlier" data-act="earlier" data-call="${esc(key)}">Show ${hidden} earlier message${hidden === 1 ? "" : "s"}</button>`
+      : "";
+
+    return `<div class="convo-card">
+      <div class="convo-head"><h3>Conversation</h3>${seg}</div>
+      <div class="bubbles">${earlier}${bubbles}</div>
+    </div>`;
+  }
+
+  function requestsCard(call) {
+    const cb = (call.callbacks || [])[0];
+    if (!cb) {
+      return `<div class="panel-card"><h4>Requests</h4><div class="summary-body empty">No follow-up request on this call.</div></div>`;
+    }
+    const rows = [
+      ["Condition", cb.issue],
+      ["Urgency", label(cb.urgency)],
+      ["Preferred slot", cb.preferred_slot],
+      ["Follow-up", label(cb.status)],
+    ].filter((r) => r[1]);
+    return `<div class="panel-card">
+      <h4>Requests</h4>
+      ${rows.map(([k, v]) => `<div class="req"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}
+    </div>`;
+  }
+
+  function summaryCard(call) {
+    const s = call.summary;
+    return `<div class="panel-card">
+      <h4>AI summary</h4>
+      <div class="summary-body${s ? "" : " empty"}">${s ? esc(s) : "No summary saved for this call."}</div>
+    </div>`;
+  }
+
+  function decisionCard(c) {
+    if (c.status === "approved") {
+      return `<div class="panel-card">
+        <h4>Decision</h4>
+        <div class="note" style="background:var(--green-soft);color:var(--green)">
+          Approved${c.patient_id ? " · patient record #" + c.patient_id : ""}.
+          ${c.patient_id ? "" : " No patient record: the date of birth is missing."}
+        </div>
+      </div>`;
+    }
+    if (c.status === "declined") {
+      return `<div class="panel-card">
+        <h4>Decision</h4>
+        <div class="note">Declined. Personal data was removed; the number is kept.</div>
+      </div>`;
+    }
+    return `<div class="panel-actions">
+      <button class="btn approve" data-act="approve-person" data-id="${c.id}">✓ Approve person</button>
+      <button class="btn decline" data-act="decline-person" data-id="${c.id}">✕ Decline person</button>
+    </div>`;
+  }
+
+  /* ── confirmed patients ── */
+  function patientsView() {
+    const approved = (state.data.callers || []).filter((c) => c.status === "approved");
+    const list = approved.filter((c) => searchMatch(c, ["name", "phone"]));
+
+    if (!approved.length) {
+      return emptyState("✅", "No confirmed patients yet", "Approve a person from the People page and they will appear here.");
+    }
+    if (state.patientId === null || !approved.some((c) => c.id === state.patientId)) {
+      state.patientId = approved[0].id;
+    }
+    const selected = approved.find((c) => c.id === state.patientId) || approved[0];
+
+    return `<div class="patients-grid">
+      <div class="list-card">
+        <div class="list-head2"><span>Patient</span><span>Since</span></div>
+        ${list.length ? list.map((c) => `
+          <button class="patient-row${c.id === selected.id ? " active" : ""}" data-act="pick-patient" data-id="${c.id}">
+            <div>
+              <div class="pr-name">${esc(c.name || "Unknown")}</div>
+              <div class="pr-phone">${esc(fmtPhone(c.phone))}</div>
+            </div>
+            <div class="pr-since">${esc(fmtDate(c.first_call_at))}</div>
+          </button>`).join("") : `<div class="loading">No patient matches the search.</div>`}
+      </div>
+      <div class="card">${patientDetail(selected)}</div>
+    </div>`;
+  }
+
+  function patientDetail(c) {
+    const d = detailOf(c.id);
+    if (!d) return `<div class="loading">Loading the patient…</div>`;
+
+    const calls = callsOf(d);
+    const idx = activeCallIndex(c.id);
+    const call = calls[idx] || { messages: [], callbacks: [] };
+    const cb = (call.callbacks || [])[0] || {};
+    const dob = dobFor(c.phone);
+
+    const meta = [
+      fmtPhone(c.phone),
+      dob ? "DOB " + dob : null,
+      "patient since " + fmtDate(c.first_call_at),
+      c.total_calls + " call" + (c.total_calls === 1 ? "" : "s"),
+    ].filter(Boolean).join(" · ");
+
+    return `
+      <div class="patient-head">
+        <div class="avatar lg">${esc(initials(c.name))}</div>
+        <div>
+          <h2>${esc(c.name || "Unknown")} <span class="badge confirmed">Confirmed</span></h2>
+          <p class="meta">${esc(meta)}</p>
+        </div>
+        <div class="head-actions">
+          <a class="btn call sm" href="tel:${esc(c.phone)}">📞 Call</a>
+          <button class="btn ghost sm" data-act="edit-details">✎ Edit details</button>
+        </div>
+      </div>
+
+      <div class="facts">
+        <div class="fact"><span>Condition</span><b>${esc(cb.issue || "–")}</b></div>
+        <div class="fact"><span>Preferred slot</span><b>${esc(cb.preferred_slot || "–")}</b></div>
+        <div class="fact"><span>Total calls</span><b>${esc(c.total_calls)}</b></div>
+      </div>
+
+      <div class="patient-body">
+        ${summaryCard(call)}
+        ${calls.length > 1 ? callsList(c.id, calls, idx) : ""}
+        ${convoCard(c.id, call)}
+      </div>`;
+  }
+
+  /* ── reminder calls ── */
+  function emptyManualDraft() {
+    return {
+      name: "", phone: "", appointment_at: "", scheduled_call_at: "",
+      reminder_message: "", age: "", injury_details: "", language: "", consent: false,
+    };
+  }
+
+  function inputTimeIST(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "";
+    return new Date(date.getTime() + 330 * 60 * 1000).toISOString().slice(0, 16);
+  }
+
+  function editAppointment(id) {
+    const row = (state.data.reminders || []).find((item) => Number(item.id) === id);
+    if (!row || row.status === "calling") return toast("Appointments cannot be edited during a call.", true);
+    if (state.manualOpen && !confirm("Replace the current form draft?")) return;
+    state.manualDraft = {
+      name: row.name || "", phone: row.phone || "",
+      appointment_at: inputTimeIST(row.appointment_at),
+      scheduled_call_at: inputTimeIST(row.scheduled_call_at),
+      reminder_message: row.reminder_message || "",
+      age: row.age == null ? "" : String(row.age),
+      injury_details: row.injury_details || "", language: row.language || "",
+      consent: false,
+    };
+    state.manualEditId = id;
+    state.manualOpen = true;
+    render();
+    $("manualForm")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function deleteAppointment(id, button) {
+    if (!confirm("Permanently delete this appointment and its linked outbound call logs, transcripts and summaries from " + state.api + "?\n\nThis cannot be undone. Related follow-up tasks and provider recordings are not deleted.")) return;
+    button.disabled = true;
+    try {
+      await api(`/appointments/${id}`, { method: "DELETE" });
+      if (state.outboundHistoryId === id) {
+        state.outboundHistoryId = null;
+        state.outboundHistoryCalls = [];
+      }
+      toast("Appointment deleted.");
+      await load();
+    } catch (err) {
+      toast(err.message, true);
+      button.disabled = false;
+    }
+  }
+
+  async function showOutboundHistory(id) {
+    if (state.outboundHistoryId === id && !state.outboundHistoryError) {
+      state.outboundHistoryId = null;
+      state.outboundHistoryCalls = [];
+      state.outboundHistoryLoading = false;
+      render();
+      return;
+    }
+    state.outboundHistoryId = id;
+    state.outboundHistoryLang = "orig";
+    state.outboundHistoryLoading = true;
+    state.outboundHistoryError = "";
+    state.outboundHistoryCalls = [];
+    render();
+    try {
+      const calls = await api(`/appointments/${id}/calls`);
+      if (state.outboundHistoryId === id) state.outboundHistoryCalls = calls;
+    } catch (err) {
+      if (state.outboundHistoryId === id) state.outboundHistoryError = err.message;
+    } finally {
+      if (state.outboundHistoryId === id) {
+        state.outboundHistoryLoading = false;
+        render();
+      }
+    }
+  }
+
+  function outboundHistoryView() {
+    if (state.outboundHistoryId == null) return "";
+    const patient = (state.data.reminders || []).find((r) => Number(r.id) === state.outboundHistoryId);
+    const calls = state.outboundHistoryCalls;
+    return `<section class="card outbound-history">
+      <div class="outbound-head">
+        <div><div class="outbound-kicker">Call history</div>
+          <h2>${esc(patient?.name || "Appointment")} · outbound</h2>
+          <p class="outbound-sub">Answered calls with a voice stream. Missed attempts may not appear here.</p></div>
+        <button class="btn ghost sm" data-act="history-close">Close</button>
+      </div>
+      ${state.outboundHistoryLoading ? `<p class="outbound-sub">Loading conversations…</p>` :
+        state.outboundHistoryError ? `<p class="answer-error">${esc(state.outboundHistoryError)}</p>
+          <button class="btn ghost sm" data-act="history-retry">Try again</button>` :
+        !calls.length ? `<p class="outbound-sub">No answered calls recorded for this appointment yet.</p>` :
+        calls.map((call, index) => `<article class="outbound-history-call">
+          <div class="outbound-history-head"><b>Call ${esc(index + 1)}</b><span>${esc(fmtDateTime(call.started_at))} IST</span></div>
+          <div class="outbound-history-summary"><b>Summary</b><br>${esc(call.summary || "Summary not available.")}</div>
+          <div class="convo-head"><h3>Conversation</h3>
+            <div class="seg">
+              <button type="button" data-act="outbound-history-lang" data-lang="en"
+                class="${state.outboundHistoryLang === "en" ? "on" : ""}"
+                ${(call.messages || []).some((m) => m.text_en) ? "" : 'disabled title="Translation not available"'}>English</button>
+              <button type="button" data-act="outbound-history-lang" data-lang="orig"
+                class="${state.outboundHistoryLang === "orig" ? "on" : ""}">Original</button>
+            </div>
+          </div>
+          <div class="bubbles">${(call.messages || []).length ?
+            call.messages.map((m) => `<div class="bubble ${m.role === "caller" ? "caller" : "bot"}">${esc(state.outboundHistoryLang === "en" ? (m.text_en || m.text || "") : (m.text || ""))}${state.outboundHistoryLang === "en" && !m.text_en ? '<span class="lang-tag">Original · translation unavailable</span>' : ""}</div>`).join("") :
+            `<p class="outbound-sub">No transcript available for this call.</p>`}</div>
+        </article>`).join("")}
+    </section>`;
+  }
+
+  function manualFormView() {
+    const d = state.manualDraft;
+    return `<form id="manualForm" style="margin-top:18px">
+      <label for="manualName">Name</label>
+      <input id="manualName" class="field" name="name" maxlength="200" value="${esc(d.name)}" required>
+      <label for="manualPhone">Phone</label>
+      <input id="manualPhone" class="field" name="phone" maxlength="30" value="${esc(d.phone)}" placeholder="+91..." required>
+      <label for="manualAppointment">Appointment date and time (IST)</label>
+      <input id="manualAppointment" class="field" type="datetime-local" name="appointment_at" value="${esc(d.appointment_at)}" required>
+      <label for="manualCall">Call date and time (IST)</label>
+      <input id="manualCall" class="field" type="datetime-local" name="scheduled_call_at" value="${esc(d.scheduled_call_at)}" required>
+      <label for="manualAge">Age (optional)</label>
+      <input id="manualAge" class="field" type="number" name="age" min="0" max="120" value="${esc(d.age)}">
+      <label for="manualInjury">Injury details (optional)</label>
+      <input id="manualInjury" class="field" name="injury_details" maxlength="4000" value="${esc(d.injury_details)}">
+      <label for="manualMessage">Doctor's reminder</label>
+      <textarea id="manualMessage" class="field" name="reminder_message" maxlength="4000" required>${esc(d.reminder_message)}</textarea>
+      <label for="manualLanguage">Language</label>
+      <select id="manualLanguage" class="field" name="language">
+        <option value="" ${!d.language ? "selected" : ""}>Default</option>
+        <option value="en" ${d.language === "en" ? "selected" : ""}>English</option>
+        <option value="hi" ${d.language === "hi" ? "selected" : ""}>Hindi</option>
+        <option value="or" ${d.language === "or" ? "selected" : ""}>Odia</option>
+      </select>
+      <label><input type="checkbox" name="consent" ${d.consent ? "checked" : ""} required> Patient consented to reminder calls</label>
+      <div class="outbound-actions">
+        <button class="btn brand" type="submit" ${state.manualSaving ? "disabled" : ""}>${state.manualSaving ? "Saving…" : state.manualEditId != null ? "Save changes" : "Save patient"}</button>
+        <button class="btn ghost" type="button" data-act="manual-close" ${state.manualSaving ? "disabled" : ""}>Cancel</button>
+      </div>
+    </form>`;
+  }
+
+  async function saveManualPatient() {
+    if (state.manualSaving) return;
+    const editingId = state.manualEditId;
+    if (!confirm((editingId == null ? "Save this patient to " : "Update this appointment on ") + state.api + "?\n\nEligible reminders may result in a real call.")) return;
+    const d = state.manualDraft;
+    const inIST = (value) => value + (value.length === 16 ? ":00" : "") + "+05:30";
+    const body = {
+      name: d.name, phone: d.phone,
+      appointment_at: inIST(d.appointment_at),
+      scheduled_call_at: inIST(d.scheduled_call_at),
+      reminder_message: d.reminder_message,
+      age: d.age === "" ? null : Number(d.age),
+      injury_details: d.injury_details || null,
+      language: d.language || null,
+      consent: d.consent,
+    };
+    state.manualSaving = true;
+    render();
+    try {
+      await api(editingId == null ? "/appointments" : `/appointments/${editingId}`, {
+        method: editingId == null ? "POST" : "PUT", body: JSON.stringify(body),
+      });
+      state.manualDraft = emptyManualDraft();
+      state.manualOpen = false;
+      state.manualEditId = null;
+      toast(editingId == null ? "Patient saved." : "Appointment updated.");
+      await load();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      state.manualSaving = false;
+      render();
+    }
+  }
+
+  function outboundImportView() {
+    const result = state.importResult;
+    const rows = state.data.reminders || [];
+    return `<div class="outbound-notice"><b>Testing notice:</b> This form needs the updated local backend.
+      Verify the server address before saving or importing; it may be production. Scheduled reminders may trigger real calls when outbound is enabled.</div>
+    <div class="outbound-grid">
+      <div class="card outbound-card">
+        <div class="outbound-kicker">01 · Import</div>
+        <div class="outbound-head"><div><h2>Upload an Excel sheet</h2>
+          <p class="outbound-sub">Updated local backend requires: <b>name, phone, date, time, call date, call time, reminder message</b>.
+          Optional: age, injury, language and consent. Dates and times are interpreted in India time.</p></div>
+          <span class="outbound-pill ready">Available</span></div>
+        <div class="outbound-file">
+          <label for="reminderFile">Excel file (.xlsx)</label>
+          <input id="reminderFile" type="file" accept=".xlsx" ${state.importing ? "disabled" : ""}>
+          <p>${state.importFile ? `Selected: <b>${esc(state.importFile.name)}</b>` : "Choose a file to import."}</p>
+        </div>
+        <div class="outbound-actions"><button class="btn brand" data-act="import-reminders" ${!state.importFile || state.importing ? "disabled" : ""}>${state.importing ? "Importing…" : "Import appointments"}</button></div>
+        ${result ? `<div class="outbound-results"><b>Imported: ${esc(result.imported)}</b> · Skipped: ${esc((result.skipped || []).length)}
+          ${(result.skipped || []).length ? `<ul>${result.skipped.map((item) => `<li>Row ${esc(item.row)}: ${esc(item.reason)}</li>`).join("")}</ul>` : ""}</div>` : ""}
+      </div>
+      <div class="card outbound-card">
+        <div class="outbound-kicker">02 · Manual entry</div>
+        <div class="outbound-head"><div><h2>${state.manualEditId != null ? "Edit appointment" : "Add a patient"}</h2>
+          <p class="outbound-sub">${state.manualEditId != null ? "Update a pending reminder and reconfirm consent." : "Create an individual reminder without uploading a sheet."}</p></div>
+          <span class="outbound-pill">Local development</span></div>
+        <ul class="outbound-list"><li>Patient name and phone</li><li>Injury and doctor’s reminder</li><li>Preferred call date and time</li></ul>
+        <button class="btn ghost" data-act="manual-open" ${state.manualOpen && state.manualEditId == null ? "disabled" : ""}>＋ Add patient</button>
+        ${state.manualOpen ? manualFormView() : ""}
+      </div>
+    </div>
+    <div class="card outbound-table">
+      <div class="outbound-table-head"><div class="outbound-head">
+        <div><div class="outbound-kicker">03 · Patient list</div><h2>Appointments</h2>
+        <p class="outbound-sub">Showing ${rows.length} records from the selected server (up to 100).</p></div>
+        <span class="outbound-pill">${rows.length} shown</span></div></div>
+      ${rows.length ? `<div class="table-wrap"><table>
+        <thead><tr><th>Patient</th><th>Appointment (IST)</th><th>Call time (IST)</th><th>Status</th><th>Attempts</th><th>Actions</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr>
+          <td><div class="t-name">${esc(r.name || "Unknown")}</div><div class="sub">${esc(fmtPhone(r.phone))}</div></td>
+          <td>${esc(fmtDateTime(r.appointment_at))}</td>
+          <td>${r.scheduled_call_at ? esc(fmtDateTime(r.scheduled_call_at)) : "Not scheduled"}</td>
+          <td><span class="badge ${esc(r.status)}">${esc(label(r.status))}</span></td>
+          <td>${esc(r.attempts ?? 0)}</td>
+          <td class="actions-cell"><button class="btn brand sm" data-act="callnow" data-id="${esc(r.id)}" ${r.status === "calling" ? "disabled" : ""}>📞 Call now</button>
+            <button class="btn ghost sm" data-act="outbound-history" data-id="${esc(r.id)}">History</button>
+            <button class="btn ghost sm" data-act="outbound-edit" data-id="${esc(r.id)}" ${r.status === "calling" ? 'disabled title="Cannot edit during a call"' : ""}>Edit</button>
+            <button class="btn ghost sm" data-act="outbound-delete" data-id="${esc(r.id)}" ${r.status === "calling" ? 'disabled title="Cannot delete during a call"' : ""}>Delete</button></td>
+        </tr>`).join("")}</tbody></table></div>` : `<div class="outbound-empty">
+          <div class="outbound-empty-icon" aria-hidden="true">🗓</div>
+          <h3>No appointments yet</h3>
+          <p>Import an Excel sheet or add a patient to create a reminder.</p>
+          <button class="btn ghost sm" data-act="manual-open" ${state.manualOpen && state.manualEditId == null ? "disabled" : ""}>＋ Add patient</button>
+        </div>`}
+      <div class="outbound-foot">Call now places a real call immediately, even outside the usual schedule. Editing or deleting requires the updated local backend. The doctor panel switch is not separate access control.</div>
+    </div>
+    ${outboundHistoryView()}`;
+  }
+
+  async function importReminders() {
+    if (!state.importFile || state.importing) return;
+    if (!confirm("Import these appointments? Eligible patients may be called automatically during calling hours.")) return;
+    const form = new FormData();
+    form.append("file", state.importFile);
+    state.importing = true;
+    state.importResult = null;
+    render();
+    try {
+      state.importResult = await api("/appointments/import", { method: "POST", body: form });
+      state.importFile = null;
+      toast("Import complete. Check imported and skipped rows.");
+      await load();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      state.importing = false;
+      render();
+    }
+  }
+
+  function remindersView() {
+    const rows = (state.data.reminders || []).filter((r) => searchMatch(r, ["name", "phone", "status", "feeling_note", "summary"]));
+    if (!rows.length) {
+      return emptyState("🗓", "No reminder calls", "Import an Excel sheet of appointments to schedule reminder calls.");
+    }
+    return `<div class="card table-wrap"><table>
+      <thead><tr><th>Patient</th><th>Appointment</th><th>Status</th><th class="r-attempts">Attempts</th><th class="r-said">What the patient said</th><th></th></tr></thead>
+      <tbody>${rows.map((r) => `
+        <tr>
+          <td><div class="t-name">${esc(r.name || "Unknown")}</div>
+              <div class="sub">${esc(fmtPhone(r.phone))}</div>
+              <div class="sub said">${esc(r.feeling_note || r.summary || "–")}</div></td>
+          <td>${esc(fmtDateTime(r.appointment_at))}</td>
+          <td><span class="badge ${esc(r.status)}">${esc(label(r.status))}</span></td>
+          <td class="r-attempts">${esc(r.attempts)}</td>
+          <td class="r-said">${esc(r.feeling_note || r.summary || "–")}</td>
+          <td style="text-align:right"><button class="btn brand sm" data-act="callnow" data-id="${r.id}" ${r.status === "calling" ? "disabled" : ""}>📞 Call now</button></td>
+        </tr>`).join("")}</tbody>
+    </table></div>`;
+  }
+
+  /* ── doctor-approved answers ── */
+  const ANSWER_CATEGORIES = {
+    injury_guidance: "Injury guidance",
+    procedures: "Procedures & cost",
+    faqs: "FAQs",
+    do_not_answer: "Do not answer",
+    fallback: "Fallback line",
+  };
+
+  async function loadAnswers() {
+    if (state.answerLoading) return;
+    state.answerLoading = true;
+    state.answerError = "";
+    render();
+    try {
+      const config = await api("/staff/config/doctor_answers");
+      if (!config.value || typeof config.value !== "object") throw new Error("The saved answers have an invalid format.");
+      state.answerConfig = config;
+    } catch (err) {
+      state.answerError = err.message === "401" ? "Please sign in again." : err.message;
+    } finally {
+      state.answerLoading = false;
+      render();
+    }
+  }
+
+  function answerEntries() {
+    const data = state.answerConfig.value;
+    return state.answerCategory === "fallback" ? [data.fallback] : (Array.isArray(data[state.answerCategory]) ? data[state.answerCategory] : []);
+  }
+
+  function answersView() {
+    if (state.answerLoading) return `<div class="card loading">Loading approved answers…</div>`;
+    if (state.answerError || !state.answerConfig) return `<div class="card empty">
+      <h3>Could not load approved answers</h3><p>${esc(state.answerError || "Please try again.")}</p>
+      <button class="btn brand sm" style="margin-top:16px" data-act="answers-retry">Try again</button></div>`;
+
+    const cat = state.answerCategory;
+    const entries = answerEntries();
+    const tabs = Object.entries(ANSWER_CATEGORIES).map(([key, title]) => {
+      const value = state.answerConfig.value[key];
+      const count = Array.isArray(value) ? value.length : "";
+      return `<button class="chip${cat === key ? " active" : ""}" data-act="answer-category" data-category="${key}">${esc(title)}${count !== "" ? `<span class="n">${count}</span>` : ""}</button>`;
+    }).join("");
+    const items = entries.map((item, i) => {
+      let title = "", text = "", tags = [];
+      if (cat === "injury_guidance") { title = item.topic; text = item.answer; tags = Array.isArray(item.keywords) ? item.keywords : []; }
+      else if (cat === "faqs") { title = item.q; text = item.a; }
+      else if (cat === "procedures") { title = item.name; text = [item.usual_cost, item.note].filter(Boolean).join("\n"); }
+      else { title = cat === "fallback" ? "When no answer is available" : "Restricted topic"; text = item; }
+      return `<article class="card answer-item"><div class="answer-item-head"><h3>${esc(title)}</h3>
+        <button class="btn ghost sm" data-act="answer-edit" data-i="${i}">Edit</button></div>
+        ${tags.length ? `<div class="answer-tags">${tags.map(t => `<span class="answer-tag">${esc(t)}</span>`).join("")}</div>` : ""}
+        <p>${esc(text || "–")}</p></article>`;
+    }).join("");
+    return `<div class="note answer-notice">Review medical content before saving. The agent should use approved information, but its replies are not guaranteed.</div>
+      <div class="answers-top"><div class="chips">${tabs}</div>
+        <span class="badge approved">Version ${esc(state.answerConfig.version)}</span></div>
+      <div class="answers-layout"><div class="answer-list">${items || `<div class="card loading">No answers in this section yet.</div>`}
+        ${cat !== "fallback" ? `<button class="btn ghost" data-act="answer-add">＋ Add ${esc(ANSWER_CATEGORIES[cat].toLowerCase())}</button>` : ""}
+      </div><div>${state.answerEdit ? answerForm() : `<div class="card answer-editor"><h3>Ready to edit</h3>
+        <p>Choose Edit or add a new entry. Saving updates the doctor's answers in the database.</p></div>`}</div></div>`;
+  }
+
+  function answerForm() {
+    const { category, index } = state.answerEdit;
+    const item = index === null ? (category === "do_not_answer" ? "" : {}) : answerEntries()[index];
+    const field = (id, labelText, value, textarea = false, required = false) =>
+      `<label for="${id}">${labelText}</label>${textarea
+        ? `<textarea id="${id}" class="field" ${required ? "required" : ""}>${esc(value || "")}</textarea>`
+        : `<input id="${id}" class="field" value="${esc(value || "")}" ${required ? "required" : ""}>`}`;
+    let fields = "";
+    if (category === "injury_guidance") {
+      fields = field("answerTitle", "Topic", item.topic, false, true)
+        + field("answerKeywords", "Keywords (separate with commas)", (item.keywords || []).join(", "))
+        + field("answerText", "Approved answer (write in English)", item.answer, true, true);
+    } else if (category === "faqs") {
+      fields = field("answerTitle", "Question", item.q, false, true)
+        + field("answerText", "Approved answer (write in English)", item.a, true, true);
+    } else if (category === "procedures") {
+      fields = field("answerTitle", "Procedure", item.name, false, true)
+        + field("answerCost", "Usual cost", item.usual_cost)
+        + field("answerText", "Additional note", item.note, true);
+    } else {
+      fields = field("answerText", category === "fallback" ? "Fallback response" : "Restricted topic", item, true, true);
+    }
+    return `<form class="card answer-editor" id="answerForm"><h3>${index === null ? "Add" : "Edit"} ${esc(ANSWER_CATEGORIES[category].toLowerCase())}</h3>
+      <p>The agent may paraphrase this in the caller's language. Existing safety rules still apply.</p>
+      ${fields}
+      <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input id="answerApproved" type="checkbox" required> I have reviewed this content.</label>
+      <div id="answerError" class="answer-error" role="alert"></div>
+      <div class="answer-actions"><button type="button" class="btn ghost sm" data-act="answer-cancel">Cancel</button>
+      <button class="btn brand sm" type="submit">Save answer</button></div></form>`;
+  }
+
+  function leaveAnswerEditor() {
+    if (state.answerSaving) return false;
+    if (state.answerEdit && !confirm("Discard this unsaved edit?")) return false;
+    state.answerEdit = null;
+    return true;
+  }
+
+  async function saveAnswer(form) {
+    if (state.answerSaving || !state.answerEdit) return;
+    const { category, index } = state.answerEdit;
+    const title = $("answerTitle")?.value.trim() || "";
+    const text = $("answerText")?.value.trim() || "";
+    if ((["injury_guidance", "faqs", "procedures"].includes(category) && !title) ||
+        (category !== "procedures" && !text)) {
+      $("answerError").textContent = "Please fill in the required fields.";
+      return;
+    }
+    state.answerSaving = true;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    $("answerError").textContent = "";
+    try {
+      const latest = await api("/staff/config/doctor_answers");
+      if (latest.version !== state.answerConfig.version) {
+        throw new Error("Answers changed elsewhere. Copy your draft, cancel, and reload before saving.");
+      }
+      const data = JSON.parse(JSON.stringify(latest.value));
+      if (category === "fallback") {
+        data.fallback = text;
+      } else {
+        if (!Array.isArray(data[category])) throw new Error("This section has an invalid format.");
+        let entry;
+        const old = index === null ? {} : data[category][index];
+        if (index !== null && old === undefined) throw new Error("This entry no longer exists. Reload and try again.");
+        if (category === "injury_guidance") entry = { ...old, topic: title, keywords: $("answerKeywords").value.split(",").map(k => k.trim()).filter(Boolean), answer: text };
+        else if (category === "faqs") entry = { ...old, q: title, a: text };
+        else if (category === "procedures") entry = { ...old, name: title, usual_cost: $("answerCost").value.trim(), note: text };
+        else entry = text;
+        if (index === null) data[category].push(entry); else data[category][index] = entry;
+      }
+      const saved = await api("/staff/config/doctor_answers", {
+        method: "PUT", body: JSON.stringify({ value: data, updated_by: "Dr. Pushpak Samal" }),
+      });
+      state.answerConfig = saved;
+      state.answerEdit = null;
+      toast("Approved answer saved");
+    } catch (err) {
+      if ($("answerError")) $("answerError").textContent = err.message;
+      else toast(err.message, true);
+    } finally {
+      state.answerSaving = false;
+      if (button.isConnected) button.disabled = false;
+      render();
+    }
+  }
+
+  function emptyState(icon, title, text) {
+    return `<div class="card"><div class="empty"><div class="big">${icon}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div></div>`;
+  }
+
+  /* ───────────────────────── actions ───────────────────────── */
+  async function toggleCaller(id) {
+    if (state.openCaller === id) {
+      state.openCaller = null;
+      render();
+      return;
+    }
+    state.openCaller = id;
+    render();                                   // shows "Loading…"
+    if (!state.details[id]) {
+      try {
+        state.details[id] = await api("/staff/callers/" + id);
+        render();
+      } catch (err) {
+        toast(err.message, true);
+        state.openCaller = null;
+        render();
+      }
+    }
+  }
+
+  async function decide(id, status, button) {
+    if (status === "declined" && !confirm("Decline this person?\n\nTheir name, transcript and personal details are removed. The phone number and call counters stay.")) return;
+    if (button) button.disabled = true;
+    try {
+      const res = await api(`/staff/callers/${id}/status`, { method: "POST", body: JSON.stringify({ status }) });
+      if (status === "approved") {
+        toast(res.patient_created ? "Approved · patient record created ✓" : "Approved · " + (res.note || "no patient record yet"));
+      } else {
+        toast("Declined · personal data removed");
+      }
+      delete state.details[id];
+      state.openCaller = null;
+      await load();
+    } catch (err) {
+      toast(err.message, true);
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function callNow(id, button) {
+    if (!confirm("Place the reminder call to this patient right now?")) return;
+    button.disabled = true;
+    try {
+      const res = await api(`/appointments/${id}/call-now`, { method: "POST" });
+      toast(res.call_placed ? "Calling the patient…" : "Call could not be placed", !res.call_placed);
+      setTimeout(load, 1500);
+    } catch (err) {
+      toast(err.message, true);
+      button.disabled = false;
+    }
+  }
+
+  /* ───────────────────────── events ───────────────────────── */
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    const act = el.dataset.act;
+    const id = Number(el.dataset.id);
+
+    if (act === "filter") {
+      state.filter = el.dataset.f;
+      render();
+      return;
+    }
+    if (act === "toggle-caller") return toggleCaller(id);
+    if (act === "pick-call") {
+      state.callIndex[Number(el.dataset.id)] = Number(el.dataset.i);
+      render();
+      return;
+    }
+    if (act === "lang") {
+      state.lang = el.dataset.lang;
+      render();
+      return;
+    }
+    if (act === "earlier") {
+      state.showAll[el.dataset.call] = true;
+      render();
+      return;
+    }
+    if (act === "approve-person") return decide(id, "approved", el);
+    if (act === "decline-person") return decide(id, "declined", el);
+    if (act === "pick-patient") {
+      state.patientId = id;
+      render();
+      ensureDetail(id);
+      return;
+    }
+    if (act === "callnow") return callNow(id, el);
+    if (act === "manual-open") {
+      if (state.manualOpen && !confirm("Replace the current form draft?")) return;
+      state.manualDraft = emptyManualDraft();
+      state.manualEditId = null;
+      state.manualOpen = true;
+      render();
+      return;
+    }
+    if (act === "manual-close") { state.manualOpen = false; state.manualEditId = null; render(); return; }
+    if (act === "outbound-edit") return editAppointment(id);
+    if (act === "outbound-delete") return deleteAppointment(id, el);
+    if (act === "outbound-history") return showOutboundHistory(id);
+    if (act === "outbound-history-lang") {
+      state.outboundHistoryLang = el.dataset.lang === "en" ? "en" : "orig";
+      render();
+      return;
+    }
+    if (act === "history-retry") return showOutboundHistory(state.outboundHistoryId);
+    if (act === "history-close") {
+      state.outboundHistoryId = null;
+      state.outboundHistoryCalls = [];
+      state.outboundHistoryError = "";
+      render();
+      return;
+    }
+    if (act === "import-reminders") return importReminders();
+    if (act === "open-reminders") { state.view = "reminders"; render(); return; }
+    if (act === "answers-retry") return loadAnswers();
+    if (act === "answer-category") {
+      if (!leaveAnswerEditor()) return;
+      state.answerCategory = el.dataset.category;
+      render();
+      return;
+    }
+    if (act === "answer-add" || act === "answer-edit") {
+      if (!leaveAnswerEditor()) return;
+      state.answerEdit = { category: state.answerCategory, index: act === "answer-add" ? null : Number(el.dataset.i) };
+      $("view").innerHTML = answersView();
+      return;
+    }
+    if (act === "answer-cancel") {
+      if (leaveAnswerEditor()) render();
+      return;
+    }
+    if (act === "edit-details") { toast("Editing patient details comes in the next phase."); return; }
+    if (act === "soon") { toast("This section arrives with the bot-config phase."); return; }
+  });
+
+  $("nav").addEventListener("click", (e) => {
+    const btn = e.target.closest(".nav-item[data-view]");
+    if (!btn) return;
+    if (btn.dataset.view === state.view) return;
+    if (!leaveAnswerEditor()) return;
+    state.view = btn.dataset.view;
+    if (state.view === "patients") state.patientId = null;
+    render();
+    if (state.view === "answers") loadAnswers();
+  });
+
+  $("panelSwitch").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-panel]");
+    if (!btn) return;
+    if (state.panel !== btn.dataset.panel && !leaveAnswerEditor()) return;
+    state.panel = btn.dataset.panel;
+    if (state.panel !== "doctor" && ["answers", "outbound-import"].includes(state.view)) state.view = "people";
+    document.querySelectorAll(".panel-switch button").forEach((b) => {
+      b.classList.toggle("on", b.dataset.panel === state.panel);
+      b.classList.toggle("assistant", b.dataset.panel === "assistant");
+    });
+    render();
+  });
+
+  $("search").addEventListener("input", (e) => {
+    state.search = e.target.value;
+    render();
+  });
+
+  document.addEventListener("change", (e) => {
+    if (e.target.closest("#manualForm") && e.target.name) {
+      state.manualDraft[e.target.name] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+      return;
+    }
+    if (e.target.id !== "reminderFile") return;
+    state.importFile = e.target.files[0] || null;
+    state.importResult = null;
+    render();
+  });
+
+  document.addEventListener("input", (e) => {
+    if (!e.target.closest("#manualForm") || !e.target.name) return;
+    state.manualDraft[e.target.name] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  });
+
+  document.addEventListener("submit", (e) => {
+    if (e.target.id === "answerForm") {
+      e.preventDefault();
+      saveAnswer(e.target);
+    } else if (e.target.id === "manualForm") {
+      e.preventDefault();
+      saveManualPatient();
+    }
+  });
+
+  window.addEventListener("beforeunload", (e) => {
+    if (state.answerEdit) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.openCaller) { state.openCaller = null; render(); }
+  });
+
+  /* ───────────────────────── boot ───────────────────────── */
+  if (state.key) start(); else showLogin("");
+</script>
+</body>
+</html>

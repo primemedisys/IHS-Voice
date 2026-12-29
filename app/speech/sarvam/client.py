@@ -6,12 +6,15 @@ only if Sarvam asks for a very short wait; otherwise we fail fast.
 """
 
 import asyncio
+import logging
+import time
 
 import httpx
 
 from app.config import settings
 
 _client: httpx.AsyncClient | None = None
+logger = logging.getLogger("voice.sarvam")
 
 
 def get_client() -> httpx.AsyncClient:
@@ -37,7 +40,15 @@ async def close_client() -> None:
 async def post(path: str, **kwargs) -> httpx.Response:
     """POST to Sarvam. Retries once on 429 if the wait is 3 seconds or less."""
     client = get_client()
-    response = await client.post(path, **kwargs)
+    async def send() -> httpx.Response:
+        started = time.perf_counter()
+        try:
+            return await client.post(path, **kwargs)
+        finally:
+            logger.info("⏱️ [Sarvam] %s HTTP request %.2fs",
+                        path, time.perf_counter() - started)
+
+    response = await send()
     if response.status_code == 429:
         try:
             wait = float(response.headers.get("retry-after", "1"))
@@ -45,7 +56,7 @@ async def post(path: str, **kwargs) -> httpx.Response:
             wait = 1.0
         if wait <= 3:
             await asyncio.sleep(max(wait, 0.5))
-            response = await client.post(path, **kwargs)
+            response = await send()
     return response
 
 

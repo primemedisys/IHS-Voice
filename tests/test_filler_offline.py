@@ -27,8 +27,11 @@ def test_no_repeat_and_languages():
     set_reply_language("en")
     for lang in ("en", "hi", "or"):
         used: set[str] = set()
-        lines = [pick_filler("empathy", lang, used) for _ in range(3)]
-        assert len(set(lines)) == 3 and all(lines)
+        configured = load_replies()["filler_empathy"][lang]
+        configured = [configured] if isinstance(configured, str) else configured
+        lines = [pick_filler("empathy", lang, used) for _ in range(len(configured))]
+        assert len(set(lines)) == len(configured) and all(lines)
+        assert set(lines) == set(configured)
         assert pick_filler("empathy", lang, used) is None
 
 
@@ -36,7 +39,8 @@ def test_all_kinds_have_all_languages():
     replies = load_replies()
     for kind in ("empathy", "details", "question"):
         for lang in ("en", "hi", "or"):
-            assert len(replies[f"filler_{kind}"][lang]) >= 3
+            value = replies[f"filler_{kind}"][lang]
+            assert isinstance(value, (str, list)) and value
 
 
 if __name__ == "__main__":

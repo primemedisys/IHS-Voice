@@ -14,10 +14,25 @@
     "hi": "पहचान की पुष्टि के लिए, कृपया अपना पूरा नाम बताइए।",
     "or": "ପରିଚୟ ଯାଞ୍ଚ ପାଇଁ, ଦୟାକରି ଆପଣଙ୍କ ପୂରା ନାମ କହିବେ?"
   },
-  "verify_ask_dob": {
-    "en": "Thank you. Could you also tell me your date of birth?",
-    "hi": "धन्यवाद। कृपया अपनी जन्म तारीख भी बताइए।",
-    "or": "ଧନ୍ୟବାଦ। ଦୟାକରି ଆପଣଙ୍କ ଜନ୍ମ ତାରିଖ ମଧ୍ୟ କହିବେ?"
+  "verify_ask_age": {
+    "en": "Thank you. Could you also tell me your age?",
+    "hi": "धन्यवाद। कृपया अपनी उम्र भी बताइए।",
+    "or": "ଧନ୍ୟବାଦ। ଦୟାକରି ଆପଣଙ୍କ ବୟସ ମଧ୍ୟ କହିବେ?"
+  },
+  "confirm_age": {
+    "en": "You are {age} years old, correct?",
+    "hi": "आपकी उम्र {age} वर्ष है, सही है?",
+    "or": "ଆପଣଙ୍କ ବୟସ {age} ବର୍ଷ, ଠିକ୍ କି?"
+  },
+  "age_retry": {
+    "en": "Sorry, could you tell me your age in years?",
+    "hi": "माफ़ कीजिए, कृपया अपनी उम्र सालों में बताइए।",
+    "or": "କ୍ଷମା କରନ୍ତୁ, ଦୟାକରି ଆପଣଙ୍କ ବୟସ ବର୍ଷରେ କହିବେ?"
+  },
+  "ask_how_help": {
+    "en": "How may I help you today?",
+    "hi": "आज मैं आपकी कैसे मदद कर सकती हूँ?",
+    "or": "ଆଜି ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି?"
   },
   "identity_refused": {
     "en": "That's okay. I can't discuss patient records without verification. Would you like to speak with our receptionist?",
@@ -39,235 +54,85 @@
     "hi": "ज़रूर। कृपया अपना पूरा नाम बताइए।",
     "or": "ନିଶ୍ଚୟ। ଦୟାକରି ଆପଣଙ୍କ ପୂରା ନାମ କହିବେ?"
   },
-  "new_ask_dob": {
-    "en": "Thank you. Could you please tell me your date of birth?",
-    "hi": "धन्यवाद। कृपया अपनी जन्म तारीख बताइए।",
-    "or": "ଧନ୍ୟବାଦ। ଦୟାକରି ଆପଣଙ୍କ ଜନ୍ମ ତାରିଖ କହିବେ?"
+  "new_ask_age": {
+    "en": "Thank you. Could you please tell me your age?",
+    "hi": "धन्यवाद। कृपया अपनी उम्र बताइए।",
+    "or": "ଧନ୍ୟବାଦ। ଦୟାକରି ଆପଣଙ୍କ ବୟସ କହିବେ?"
   },
   "greeting": {
-    "en": [
-      "Hello, thanks for calling Dr. Pushpak Samal's clinic. I'm the clinic's AI assistant, and this call may be recorded to help the doctor. How can I help you today?",
-      "Hi there, you've reached Dr. Pushpak Samal's clinic. I'm the AI assistant, and the call may be recorded so the doctor can follow up. What can I do for you?",
-      "Good day, this is Dr. Pushpak Samal's clinic. I'm an AI assistant, and this call may be recorded to help the doctor. How can I help?"
-    ],
-    "or": [
-      "ନମସ୍କାର, ଡାକ୍ତର ପୁଷ୍ପକ ସାମଲଙ୍କ କ୍ଲିନିକକୁ ସ୍ୱାଗତ। ମୁଁ କ୍ଲିନିକର AI ସହାୟକ, ଏବଂ ଡାକ୍ତରଙ୍କୁ ସାହାଯ୍ୟ କରିବା ପାଇଁ ଏହି କଲ୍ ରେକର୍ଡ ହୋଇପାରେ। ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି? You can also speak in English or Hindi.",
-      "ନମସ୍କାର, ଏହା ଡାକ୍ତର ପୁଷ୍ପକ ସାମଲଙ୍କ କ୍ଲିନିକ୍। ମୁଁ ଏକ AI ସହାୟକ, ଆଉ ଏହି କଲ୍ ରେକର୍ଡ ହୋଇପାରେ। ଆପଣଙ୍କୁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି? You can also speak in English or Hindi."
-    ],
-    "hi": [
-      "नमस्ते, डॉक्टर पुष्पक सामल के क्लिनिक में आपका स्वागत है। मैं क्लिनिक की AI सहायक हूँ, और डॉक्टर की मदद के लिए यह कॉल रिकॉर्ड हो सकती है। मैं आपकी कैसे मदद कर सकती हूँ? You can also speak in English or Odia.",
-      "नमस्ते, यह डॉक्टर पुष्पक सामल का क्लिनिक है। मैं एक AI सहायक हूँ, और यह कॉल रिकॉर्ड हो सकती है। बताइए, मैं क्या मदद करूँ? You can also speak in English or Odia."
-    ]
+    "en": "Hello, welcome to Dr. Pushpak Samal's clinic. I'm the clinic assistant. May I have your name, please?",
+    "hi": "नमस्ते, डॉक्टर पुष्पक सामल के क्लिनिक में आपका स्वागत है। मैं क्लिनिक की सहायक हूँ। कृपया अपना नाम बताइए।",
+    "or": "ନମସ୍କାର, ଡାକ୍ତର ପୁଷ୍ପକ ସାମଲଙ୍କ କ୍ଲିନିକକୁ ଆପଣଙ୍କୁ ସ୍ୱାଗତ। ମୁଁ କ୍ଲିନିକର ସହାୟିକା। ଦୟାକରି ଆପଣଙ୍କ ନାମ କହିବେ?"
   },
   "ask_identity": {
-    "en": [
-      "Sure, I can help with that. First, may I have your full name and date of birth, please?",
-      "Of course. Before we start, could you tell me your full name and date of birth?",
-      "Happy to help. To begin, may I have your full name and your date of birth?"
-    ],
-    "or": [
-      "ଠିକ୍ ଅଛି, ମୁଁ ସାହାଯ୍ୟ କରିବି। ପ୍ରଥମେ ଆପଣଙ୍କ ପୂରା ନାମ ଏବଂ ଜନ୍ମ ତାରିଖ କହିବେ?",
-      "ନିଶ୍ଚୟ। ଆରମ୍ଭ କରିବା ପୂର୍ବରୁ, ଆପଣଙ୍କ ପୂରା ନାମ ଏବଂ ଜନ୍ମ ତାରିଖ କହିବେ ଦୟାକରି?"
-    ],
-    "hi": [
-      "जी, मैं मदद करूँगी। पहले, कृपया अपना पूरा नाम और जन्म तारीख बताइए।",
-      "ज़रूर। शुरू करने से पहले, क्या आप अपना पूरा नाम और जन्म तारीख बता सकते हैं?"
-    ]
+    "en": "Sure, I can help with that. First, may I have your full name and age, please?",
+    "or": "ଠିକ୍ ଅଛି, ମୁଁ ସାହାଯ୍ୟ କରିବି। ପ୍ରଥମେ ଆପଣଙ୍କ ପୂରା ନାମ ଏବଂ ବୟସ କହିବେ?",
+    "hi": "जी, मैं मदद करूँगी। पहले, कृपया अपना पूरा नाम और उम्र बताइए।"
   },
   "ask_name": {
-    "en": [
-      "Got it. And could I have your full name, please?",
-      "Thanks. What's your full name?",
-      "Okay. May I have your full name as well?"
-    ],
-    "or": [
-      "ଠିକ୍ ଅଛି। ଆପଣଙ୍କ ପୂରା ନାମ କହିବେ?",
-      "ଧନ୍ୟବାଦ। ଆପଣଙ୍କ ନାମ କଣ?"
-    ],
-    "hi": [
-      "ठीक है। आपका पूरा नाम क्या है?",
-      "धन्यवाद। कृपया अपना पूरा नाम बताइए।"
-    ]
+    "en": "Got it. And could I have your full name, please?",
+    "or": "ଠିକ୍ ଅଛି। ଆପଣଙ୍କ ପୂରା ନାମ କହିବେ?",
+    "hi": "ठीक है। आपका पूरा नाम क्या है?"
   },
-  "ask_dob": {
-    "en": [
-      "Got it. And what's your date of birth?",
-      "Thanks. Could you also tell me your date of birth?",
-      "Okay. And your date of birth, please?"
-    ],
-    "or": [
-      "ଠିକ୍ ଅଛି। ଆପଣଙ୍କ ଜନ୍ମ ତାରିଖ କଣ?",
-      "ଧନ୍ୟବାଦ। ଆପଣଙ୍କ ଜନ୍ମ ତାରିଖ ମଧ୍ୟ କହିବେ?"
-    ],
-    "hi": [
-      "ठीक है। आपकी जन्म तारीख क्या है?",
-      "धन्यवाद। कृपया अपनी जन्म तारीख भी बताइए।"
-    ]
+  "ask_age": {
+    "en": "Got it. And what's your age?",
+    "or": "ଠିକ୍ ଅଛି। ଆପଣଙ୍କ ବୟସ କେତେ?",
+    "hi": "ठीक है। आपकी उम्र क्या है?"
   },
   "verified": {
-    "en": [
-      "Thanks, {first_name}, you're all set. What can I help you with today?",
-      "Perfect, {first_name}, I've got you. Tell me what's going on.",
-      "Great, thank you {first_name}. How can I help you today?"
-    ],
-    "or": [
-      "ଧନ୍ୟବାଦ {first_name}, ଆପଣଙ୍କୁ ଚିହ୍ନିଲି। କହନ୍ତୁ, ମୁଁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି?",
-      "ବହୁତ ଭଲ {first_name}। ଏବେ କହନ୍ତୁ, ଆପଣଙ୍କୁ କଣ ସମସ୍ୟା ହେଉଛି?"
-    ],
-    "hi": [
-      "धन्यवाद {first_name}, मैंने आपको पहचान लिया। बताइए, मैं कैसे मदद कर सकती हूँ?",
-      "बहुत अच्छा {first_name}। अब बताइए, आपको क्या परेशानी है?"
-    ]
+    "en": "Thanks, {first_name}, you're all set. What can I help you with today?",
+    "or": "ଧନ୍ୟବାଦ {first_name}, ଆପଣଙ୍କୁ ଚିହ୍ନିଲି। କହନ୍ତୁ, ମୁଁ କିପରି ସାହାଯ୍ୟ କରିପାରିବି?",
+    "hi": "धन्यवाद {first_name}, मैंने आपको पहचान लिया। बताइए, मैं कैसे मदद कर सकती हूँ?"
   },
   "verify_retry": {
-    "en": [
-      "Sorry, I couldn't match those details. Could you say your full name and date of birth once more, slowly?",
-      "Hmm, that doesn't match what I have. Could you repeat your full name and date of birth for me?",
-      "I'm sorry, I couldn't find a match. Could you try your full name and date of birth again?"
-    ],
-    "or": [
-      "ଦୁଃଖିତ, ମୁଁ ଏହି ବିବରଣୀ ମିଳାଇପାରିଲି ନାହିଁ। ଦୟାକରି ଆପଣଙ୍କ ପୂରା ନାମ ଏବଂ ଜନ୍ମ ତାରିଖ ଧୀରେ ଧୀରେ ଆଉ ଥରେ କହିବେ?",
-      "ଏହା ମୋ ରେକର୍ଡ ସହ ମେଳ ଖାଉନାହିଁ। ଆପଣଙ୍କ ପୂରା ନାମ ଏବଂ ଜନ୍ମ ତାରିଖ ପୁଣି କହିବେ?"
-    ],
-    "hi": [
-      "माफ़ कीजिए, ये जानकारी मेल नहीं खाई। कृपया अपना पूरा नाम और जन्म तारीख धीरे-धीरे एक बार फिर बताइए।",
-      "हम्म, यह मेरे रिकॉर्ड से मेल नहीं खा रहा। क्या आप पूरा नाम और जन्म तारीख दोबारा बता सकते हैं?"
-    ]
+    "en": "Sorry, I couldn't match those details. Could you say your full name and age once more, slowly?",
+    "or": "ଦୁଃଖିତ, ମୁଁ ଏହି ବିବରଣୀ ମିଳାଇପାରିଲି ନାହିଁ। ଦୟାକରି ଆପଣଙ୍କ ପୂରା ନାମ ଏବଂ ବୟସ ଧୀରେ ଧୀରେ ଆଉ ଥରେ କହିବେ?",
+    "hi": "माफ़ कीजिए, ये जानकारी मेल नहीं खाई। कृपया अपना पूरा नाम और उम्र धीरे-धीरे एक बार फिर बताइए।"
   },
   "verify_failed": {
-    "en": [
-      "I'm sorry, I still can't verify your details, so I can only share general clinic information. I can ask the doctor's team to call you back if you'd like.",
-      "I'm afraid I can't confirm your details, so I can't discuss your records. I can share general clinic information, or have the team call you back.",
-      "Sorry about that. Without a match I can only help with general information. Would you like the doctor's team to call you back?"
-    ],
-    "or": [
-      "ଦୁଃଖିତ, ମୁଁ ଆପଣଙ୍କ ବିବରଣୀ ଯାଞ୍ଚ କରିପାରିଲି ନାହିଁ, ତେଣୁ କେବଳ କ୍ଲିନିକର ସାଧାରଣ ସୂଚନା ଦେଇପାରିବି। ଆପଣ ଚାହିଁଲେ ଡାକ୍ତରଙ୍କ ଟିମ୍ ଆପଣଙ୍କୁ ଫେରି କଲ୍ କରିବେ।"
-    ],
-    "hi": [
-      "माफ़ कीजिए, मैं आपकी जानकारी की पुष्टि नहीं कर पाई, इसलिए सिर्फ़ क्लिनिक की सामान्य जानकारी दे सकती हूँ। आप चाहें तो डॉक्टर की टीम आपको वापस कॉल करेगी।"
-    ]
+    "en": "I'm sorry, I still can't verify your details, so I can only share general clinic information. I can ask the doctor's team to call you back if you'd like.",
+    "or": "ଦୁଃଖିତ, ମୁଁ ଆପଣଙ୍କ ବିବରଣୀ ଯାଞ୍ଚ କରିପାରିଲି ନାହିଁ, ତେଣୁ କେବଳ କ୍ଲିନିକର ସାଧାରଣ ସୂଚନା ଦେଇପାରିବି। ଆପଣ ଚାହିଁଲେ ଡାକ୍ତରଙ୍କ ଟିମ୍ ଆପଣଙ୍କୁ ଫେରି କଲ୍ କରିବେ।",
+    "hi": "माफ़ कीजिए, मैं आपकी जानकारी की पुष्टि नहीं कर पाई, इसलिए सिर्फ़ क्लिनिक की सामान्य जानकारी दे सकती हूँ। आप चाहें तो डॉक्टर की टीम आपको वापस कॉल करेगी।"
   },
   "not_understood": {
-    "en": [
-      "Sorry, I didn't quite catch that. Could you say it once more?",
-      "I'm sorry, the line wasn't clear. Could you repeat that for me?",
-      "Sorry about that, I missed it. Could you please say that again?"
-    ],
-    "or": [
-      "ଦୁଃଖିତ, ମୁଁ ଠିକ୍ ଶୁଣିପାରିଲି ନାହିଁ। ଦୟାକରି ଆଉ ଥରେ କହିବେ?",
-      "ଦୁଃଖିତ, ଲାଇନ୍ ସ୍ପଷ୍ଟ ନଥିଲା। ଆପଣ ଏହାକୁ ପୁଣି କହିବେ?"
-    ],
-    "hi": [
-      "माफ़ कीजिए, मैं ठीक से सुन नहीं पाई। कृपया एक बार फिर कहिए।",
-      "क्षमा करें, लाइन साफ़ नहीं थी। क्या आप दोबारा बता सकते हैं?"
-    ]
+    "en": "Sorry, I didn't quite catch that. Could you say it once more?",
+    "or": "ଦୁଃଖିତ, ମୁଁ ଠିକ୍ ଶୁଣିପାରିଲି ନାହିଁ। ଦୟାକରି ଆଉ ଥରେ କହିବେ?",
+    "hi": "माफ़ कीजिए, मैं ठीक से सुन नहीं पाई। कृपया एक बार फिर कहिए।"
   },
   "medical_advice_decline": {
-    "en": [
-      "I'm not able to give medical advice, but the doctor can guide you properly after examining you. I'll note your question for him.",
-      "That's something only the doctor can answer, after seeing you in person. I'll pass your question on to him.",
-      "I wish I could help with that, but I can't give medical advice. The doctor will go through it with you after examination, and I'll note your question for him."
-    ],
-    "or": [
-      "ମୁଁ ଡାକ୍ତରୀ ପରାମର୍ଶ ଦେଇପାରିବି ନାହିଁ, କିନ୍ତୁ ଡାକ୍ତର ଆପଣଙ୍କୁ ପରୀକ୍ଷା କରିବା ପରେ ସଠିକ୍ ପରାମର୍ଶ ଦେବେ। ମୁଁ ଆପଣଙ୍କ ପ୍ରଶ୍ନ ତାଙ୍କ ପାଇଁ ନୋଟ୍ କରିଦେଉଛି।",
-      "ଏହା କେବଳ ଡାକ୍ତର ହିଁ କହିପାରିବେ, ଆପଣଙ୍କୁ ସାମନାସାମନି ଦେଖିବା ପରେ। ମୁଁ ଆପଣଙ୍କ ପ୍ରଶ୍ନ ତାଙ୍କୁ ଜଣାଇ ଦେବି।"
-    ],
-    "hi": [
-      "मैं चिकित्सा सलाह नहीं दे सकती, लेकिन डॉक्टर आपकी जाँच करने के बाद सही सलाह देंगे। मैं आपका सवाल उनके लिए नोट कर लेती हूँ।",
-      "यह बात सिर्फ़ डॉक्टर ही बता सकते हैं, आपको देखने के बाद। मैं आपका सवाल उन्हें बता दूँगी।"
-    ]
+    "en": "I'm not able to give medical advice, but the doctor can guide you properly after examining you. I'll note your question for him.",
+    "or": "ମୁଁ ଡାକ୍ତରୀ ପରାମର୍ଶ ଦେଇପାରିବି ନାହିଁ, କିନ୍ତୁ ଡାକ୍ତର ଆପଣଙ୍କୁ ପରୀକ୍ଷା କରିବା ପରେ ସଠିକ୍ ପରାମର୍ଶ ଦେବେ। ମୁଁ ଆପଣଙ୍କ ପ୍ରଶ୍ନ ତାଙ୍କ ପାଇଁ ନୋଟ୍ କରିଦେଉଛି।",
+    "hi": "मैं चिकित्सा सलाह नहीं दे सकती, लेकिन डॉक्टर आपकी जाँच करने के बाद सही सलाह देंगे। मैं आपका सवाल उनके लिए नोट कर लेती हूँ।"
   },
   "emergency_transfer": {
-    "en": [
-      "I'm sorry you're going through this. This sounds urgent, so please stay on the line while I connect you to the doctor.",
-      "That sounds serious, so please stay with me while I connect you to the doctor right away.",
-      "I understand, and I want the doctor to hear this now. Please hold on while I connect you."
-    ],
-    "or": [
-      "ଆପଣ ଯେଉଁ କଷ୍ଟ ପାଉଛନ୍ତି ସେଥିପାଇଁ ମୁଁ ଦୁଃଖିତ। ଏହା ଜରୁରୀ ମନେ ହେଉଛି, ତେଣୁ ଦୟାକରି ଲାଇନରେ ରୁହନ୍ତୁ, ମୁଁ ଆପଣଙ୍କୁ ଡାକ୍ତରଙ୍କ ସହ ଯୋଡ଼ୁଛି।",
-      "ଏହା ଗମ୍ଭୀର ମନେ ହେଉଛି, ତେଣୁ ଲାଇନରେ ରୁହନ୍ତୁ, ମୁଁ ତୁରନ୍ତ ଆପଣଙ୍କୁ ଡାକ୍ତରଙ୍କ ସହ ଯୋଡ଼ୁଛି।"
-    ],
-    "hi": [
-      "आप जिस तकलीफ़ में हैं, उसके लिए मुझे खेद है। यह ज़रूरी लग रहा है, इसलिए कृपया लाइन पर बने रहिए, मैं आपको डॉक्टर से जोड़ रही हूँ।",
-      "यह गंभीर लग रहा है, इसलिए कृपया रुकिए, मैं अभी आपको डॉक्टर से जोड़ती हूँ।"
-    ]
+    "en": "I'm sorry you're going through this. This sounds urgent, so please stay on the line while I connect you to the doctor.",
+    "or": "ଆପଣ ଯେଉଁ କଷ୍ଟ ପାଉଛନ୍ତି ସେଥିପାଇଁ ମୁଁ ଦୁଃଖିତ। ଏହା ଜରୁରୀ ମନେ ହେଉଛି, ତେଣୁ ଦୟାକରି ଲାଇନରେ ରୁହନ୍ତୁ, ମୁଁ ଆପଣଙ୍କୁ ଡାକ୍ତରଙ୍କ ସହ ଯୋଡ଼ୁଛି।",
+    "hi": "आप जिस तकलीफ़ में हैं, उसके लिए मुझे खेद है। यह ज़रूरी लग रहा है, इसलिए कृपया लाइन पर बने रहिए, मैं आपको डॉक्टर से जोड़ रही हूँ।"
   },
   "transfer_failed": {
-    "en": [
-      "The doctor is busy right now, but I've noted everything and he will call you back shortly. If this feels life-threatening, please contact local emergency services.",
-      "I couldn't reach the doctor just now. I've passed on your details, and he will call you back as soon as he's free. If it gets worse, please contact emergency services.",
-      "He's tied up at the moment, but I've sent him your details and he'll call you back shortly. If you feel it's life-threatening, please call local emergency services."
-    ],
-    "or": [
-      "ଡାକ୍ତର ଏବେ ବ୍ୟସ୍ତ ଅଛନ୍ତି, କିନ୍ତୁ ମୁଁ ସବୁ ନୋଟ୍ କରିଦେଇଛି ଏବଂ ସେ ଶୀଘ୍ର ଆପଣଙ୍କୁ କଲ୍ କରିବେ। ଯଦି ଏହା ପ୍ରାଣଘାତକ ମନେ ହେଉଛି, ଦୟାକରି ସ୍ଥାନୀୟ ଜରୁରୀକାଳୀନ ସେବାକୁ ଫୋନ୍ କରନ୍ତୁ।"
-    ],
-    "hi": [
-      "डॉक्टर अभी व्यस्त हैं, लेकिन मैंने सब नोट कर लिया है और वे जल्द ही आपको कॉल करेंगे। अगर यह जानलेवा लग रहा है, तो कृपया स्थानीय आपातकालीन सेवा को कॉल करें।"
-    ]
+    "en": "The doctor is busy right now, but I've noted everything and he will call you back shortly. If this feels life-threatening, please contact local emergency services.",
+    "or": "ଡାକ୍ତର ଏବେ ବ୍ୟସ୍ତ ଅଛନ୍ତି, କିନ୍ତୁ ମୁଁ ସବୁ ନୋଟ୍ କରିଦେଇଛି ଏବଂ ସେ ଶୀଘ୍ର ଆପଣଙ୍କୁ କଲ୍ କରିବେ। ଯଦି ଏହା ପ୍ରାଣଘାତକ ମନେ ହେଉଛି, ଦୟାକରି ସ୍ଥାନୀୟ ଜରୁରୀକାଳୀନ ସେବାକୁ ଫୋନ୍ କରନ୍ତୁ।",
+    "hi": "डॉक्टर अभी व्यस्त हैं, लेकिन मैंने सब नोट कर लिया है और वे जल्द ही आपको कॉल करेंगे। अगर यह जानलेवा लग रहा है, तो कृपया स्थानीय आपातकालीन सेवा को कॉल करें।"
   },
   "error": {
-    "en": [
-      "Sorry, I'm having a little trouble right now. Could you please call again in a moment?",
-      "I'm sorry, something went wrong on my side. Please try calling again shortly.",
-      "Apologies, I'm having technical trouble. Please call again in a few minutes."
-    ],
-    "or": [
-      "ଦୁଃଖିତ, ମୋର ଏବେ ଟିକେ ଅସୁବିଧା ହେଉଛି। ଦୟାକରି କିଛି ସମୟ ପରେ ପୁଣି କଲ୍ କରନ୍ତୁ।"
-    ],
-    "hi": [
-      "माफ़ कीजिए, मुझे अभी थोड़ी समस्या हो रही है। कृपया थोड़ी देर बाद फिर कॉल करें।"
-    ]
+    "en": "Sorry, I'm having a little trouble right now. Could you please call again in a moment?",
+    "or": "ଦୁଃଖିତ, ମୋର ଏବେ ଟିକେ ଅସୁବିଧା ହେଉଛି। ଦୟାକରି କିଛି ସମୟ ପରେ ପୁଣି କଲ୍ କରନ୍ତୁ।",
+    "hi": "माफ़ कीजिए, मुझे अभी थोड़ी समस्या हो रही है। कृपया थोड़ी देर बाद फिर कॉल करें।"
   },
   "filler_empathy": {
-    "en": [
-      "I'm sorry to hear that. Let me note this down.",
-      "I understand, that sounds uncomfortable.",
-      "Thank you for telling me. Please give me a moment."
-    ],
-    "hi": [
-      "यह सुनकर दुख हुआ। मैं इसे नोट कर रही हूँ।",
-      "जी, मैं समझ सकती हूँ।",
-      "बताने के लिए धन्यवाद। कृपया एक क्षण दीजिए।"
-    ],
-    "or": [
-      "ଏହା ଶୁଣି ଦୁଃଖିତ। ମୁଁ ଏହାକୁ ନୋଟ୍ କରୁଛି।",
-      "ଆଜ୍ଞା, ମୁଁ ବୁଝିପାରୁଛି।",
-      "କହିଥିବାରୁ ଧନ୍ୟବାଦ। ଦୟାକରି ଏକ ମୁହୂର୍ତ୍ତ ଦିଅନ୍ତୁ।"
-    ]
+    "en": "I'm sorry to hear that. Let me note this down.",
+    "hi": "यह सुनकर दुख हुआ। मैं इसे नोट कर रही हूँ।",
+    "or": "ଏହା ଶୁଣି ଦୁଃଖିତ। ମୁଁ ଏହାକୁ ନୋଟ୍ କରୁଛି।"
   },
   "filler_details": {
-    "en": [
-      "Thank you, one moment please.",
-      "Thank you, noting that down.",
-      "Thank you. Just a moment."
-    ],
-    "hi": [
-      "धन्यवाद, कृपया एक क्षण।",
-      "जी, धन्यवाद। मैं नोट कर रही हूँ।",
-      "जी, बस एक क्षण।"
-    ],
-    "or": [
-      "ଧନ୍ୟବାଦ, ଦୟାକରି ଏକ ମୁହୂର୍ତ୍ତ।",
-      "ଆଜ୍ଞା, ଧନ୍ୟବାଦ। ମୁଁ ନୋଟ୍ କରୁଛି।",
-      "ଆଜ୍ଞା, ଏକ ମୁହୂର୍ତ୍ତ।"
-    ]
+    "en": "Thank you, one moment please.",
+    "hi": "धन्यवाद, कृपया एक क्षण।",
+    "or": "ଧନ୍ୟବାଦ, ଦୟାକରି ଏକ ମୁହୂର୍ତ୍ତ।"
   },
   "filler_question": {
-    "en": [
-      "Let me check that for you.",
-      "One moment, please.",
-      "Sure, let me look that up."
-    ],
-    "hi": [
-      "जी, मैं देखती हूँ।",
-      "कृपया एक क्षण।",
-      "जी ज़रूर, मैं देखकर बताती हूँ।"
-    ],
-    "or": [
-      "ଆଜ୍ଞା, ମୁଁ ଦେଖୁଛି।",
-      "ଦୟାକରି ଏକ ମୁହୂର୍ତ୍ତ।",
-      "ଆଜ୍ଞା, ମୁଁ ଦେଖି କହୁଛି।"
-    ]
+    "en": "Let me check that for you.",
+    "hi": "जी, मैं देखती हूँ।",
+    "or": "ଆଜ୍ଞା, ମୁଁ ଦେଖୁଛି।"
   },
   "offer_booking": {
     "en": "I have noted your details. Would you like to book an appointment with the doctor? I can connect you to the doctor's assistant right now.",
@@ -300,24 +165,24 @@
     "or": "କ୍ଷମା କରନ୍ତୁ, ଡାକ୍ତରଙ୍କ ସହାୟିକା ଏବେ ଉପଲବ୍ଧ ନାହାନ୍ତି। ଆପଣ କେଉଁ ଦିନ ଓ କେତେ ବେଳେ ଆପଏଣ୍ଟମେଣ୍ଟ ନେବାକୁ ଚାହାଁନ୍ତି?"
   },
   "ask_slot": {
-    "en": "Which day and what time would you like to book?",
-    "hi": "आप किस दिन और किस समय अपॉइंटमेंट लेना चाहेंगे?",
-    "or": "ଆପଣ କେଉଁ ଦିନ ଓ କେତେ ବେଳେ ଆପଏଣ୍ଟମେଣ୍ଟ ନେବାକୁ ଚାହାଁନ୍ତି?"
+    "en": "Okay. When should our team call you to fix the appointment?",
+    "hi": "ठीक है। हमारी टीम आपको अपॉइंटमेंट तय करने के लिए कब कॉल करे?",
+    "or": "ଠିକ୍ ଅଛି। ଆପଣଙ୍କ ଆପଏଣ୍ଟମେଣ୍ଟ ଠିକ୍ କରିବା ପାଇଁ ଆମ ଟିମ୍ ଆପଣଙ୍କୁ କେବେ ଫୋନ୍ କରିବ?"
   },
   "ask_slot_again": {
-    "en": "Sorry, I did not catch that. Which day and what time suits you?",
-    "hi": "माफ़ कीजिए, मैं समझ नहीं पाई। आपके लिए कौन सा दिन और समय ठीक रहेगा?",
-    "or": "କ୍ଷମା କରନ୍ତୁ, ମୁଁ ବୁଝିପାରିଲି ନାହିଁ। ଆପଣଙ୍କ ପାଇଁ କେଉଁ ଦିନ ଓ ସମୟ ଠିକ୍ ହେବ?"
+    "en": "Sorry, I did not catch that. When should our team call you?",
+    "hi": "माफ़ कीजिए, मैं समझ नहीं पाई। हमारी टीम आपको कब कॉल करे?",
+    "or": "କ୍ଷମା କରନ୍ତୁ, ମୁଁ ବୁଝିପାରିଲି ନାହିଁ। ଆମ ଟିମ୍ ଆପଣଙ୍କୁ କେବେ ଫୋନ୍ କରିବ?"
   },
   "ask_slot_day": {
-    "en": "Which day would suit you?",
-    "hi": "आपके लिए कौन सा दिन ठीक रहेगा?",
-    "or": "ଆପଣଙ୍କ ପାଇଁ କେଉଁ ଦିନ ଠିକ୍ ହେବ?"
+    "en": "Which day should our team call you?",
+    "hi": "हमारी टीम आपको किस दिन कॉल करे?",
+    "or": "ଆମ ଟିମ୍ ଆପଣଙ୍କୁ କେଉଁ ଦିନ ଫୋନ୍ କରିବ?"
   },
   "ask_slot_time": {
-    "en": "And what time would suit you?",
-    "hi": "और कौन सा समय ठीक रहेगा?",
-    "or": "ଆଉ କେଉଁ ସମୟ ଠିକ୍ ହେବ?"
+    "en": "And what time should our team call you?",
+    "hi": "और हमारी टीम आपको किस समय कॉल करे?",
+    "or": "ଆଉ କେତେ ବେଳେ ଆମ ଟିମ୍ ଆପଣଙ୍କୁ ଫୋନ୍ କରିବ?"
   },
   "slot_closed_day": {
     "en": "The clinic is closed on Sundays. Which other day would suit you?",

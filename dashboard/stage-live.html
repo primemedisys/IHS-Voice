@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Clinic Desk · Stage Dashboard (live)</title>
+<style>
+  :root {
+    --teal-950:#082d2f; --teal-900:#0a3537; --teal-800:#0d3f42;
+    --brand:#0e8a72; --brand-600:#0b7a65; --brand-700:#096a58; --brand-soft:#e4f4ef;
+    --bg:#eef2f2; --card:#fff;
+    --ink:#142b2f; --ink-2:#2c4247; --muted:#6b7d82; --faint:#93a4a8;
+    --line:#e4ebeb; --line-2:#edf2f2;
+    --amber:#a96a12; --amber-soft:#fdf0d9;
+    --pink:#b3306a; --pink-soft:#fce7ef;
+    --green:#1d7a4d; --green-soft:#dcf2e4;
+    --red:#b23b3b; --red-soft:#fbeceb;
+    --violet:#6b3fc4; --violet-soft:#eee8fb;
+    --shadow-sm:0 1px 2px rgba(10,53,55,.05);
+    --shadow:0 1px 2px rgba(10,53,55,.04),0 10px 28px rgba(10,53,55,.07);
+    --r:16px; --r-sm:11px;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; }
+  body {
+    font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg); color:var(--ink); font-size:14px; -webkit-font-smoothing:antialiased;
+  }
+  body::before {
+    content:""; position:fixed; inset:0 0 auto 0; height:320px; pointer-events:none; z-index:0;
+    background:radial-gradient(900px 260px at 22% -80px, rgba(14,138,114,.10), transparent 70%);
+  }
+  button { font-family:inherit; cursor:pointer; }
+  ::selection { background:rgba(14,138,114,.18); }
+
+  .app { position:relative; z-index:1; display:flex; min-height:100vh; }
+
+  /* ── sidebar ── */
+  .sidebar {
+    width:264px; flex:none; position:sticky; top:0; height:100vh;
+    display:flex; flex-direction:column; gap:4px; padding:18px 14px 14px;
+    background:linear-gradient(180deg,var(--teal-800) 0%,var(--teal-900) 55%,var(--teal-950) 100%);
+    color:#cfe3e1; box-shadow:inset -1px 0 0 rgba(255,255,255,.05);
+  }
+  .brand { display:flex; align-items:center; gap:12px; padding:0 8px 12px; }
+  .brand-icon {
+    width:40px; height:40px; border-radius:12px; flex:none; display:grid; place-items:center; font-size:19px;
+    background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.07));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 16px rgba(0,0,0,.18);
+  }
+  .brand-name { font-size:16.5px; font-weight:750; color:#fff; letter-spacing:-.01em; }
+  .brand-sub { font-size:11.5px; color:rgba(207,227,225,.62); margin-top:2px; }
+
+  .nav { display:flex; flex-direction:column; gap:2px; overflow-y:auto; flex:1; }
+  .nav::-webkit-scrollbar { width:0; }
+
+  .stage { padding-top:4px; }
+  .stage:first-child { padding-top:0; }
+  .stage-head {
+    display:flex; align-items:center; gap:9px; width:100%; border:0; background:transparent;
+    color:#b9d3d0; padding:7px 11px; border-radius:10px; text-align:left;
+    font-size:10.5px; font-weight:800; letter-spacing:.13em; text-transform:uppercase;
+    transition:background .15s,color .15s;
+  }
+  .stage-head:hover { background:rgba(255,255,255,.06); color:#fff; }
+  .stage-head.active { background:rgba(255,255,255,.10); color:#fff; }
+  .stage-head .dot { width:8px; height:8px; border-radius:50%; flex:none; }
+  .dot.opd { background:#3ec9a7; box-shadow:0 0 0 3px rgba(62,201,167,.18); }
+  .dot.preop { background:#e3a84e; box-shadow:0 0 0 3px rgba(227,168,78,.18); }
+  .dot.postop { background:#7f9cf5; box-shadow:0 0 0 3px rgba(127,156,245,.18); }
+  .stage-head .chev { margin-left:auto; font-size:11px; opacity:.6; }
+
+  .stage-items { display:flex; flex-direction:column; gap:2px; padding:3px 0 2px 9px; }
+  .nav-item {
+    display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent;
+    color:#b9d3d0; padding:7px 11px; border-radius:10px; font-size:13px; font-weight:550; text-align:left;
+    transition:background .15s,color .15s;
+  }
+  .nav-item .ico { width:17px; text-align:center; font-size:13px; opacity:.85; }
+  .nav-item .grow { flex:1; }
+  .nav-item:hover { background:rgba(255,255,255,.06); color:#fff; }
+  .nav-item.active { background:rgba(255,255,255,.13); color:#fff; font-weight:700; box-shadow:inset 0 1px 0 rgba(255,255,255,.09); }
+  .nav-item .count {
+    min-width:20px; padding:2px 6px; border-radius:999px; font-size:10.5px; font-weight:750;
+    text-align:center; background:rgba(255,255,255,.12); color:#dff1ee;
+  }
+  .nav-item.active .count { background:#2b8a5f; color:#fff; }
+
+  .side-foot { margin-top:8px; display:flex; flex-direction:column; gap:8px; }
+  .user { display:flex; align-items:center; gap:10px; padding:10px; background:rgba(255,255,255,.07); border-radius:12px; }
+  .user .avatar {
+    width:36px; height:36px; border-radius:50%; flex:none; display:grid; place-items:center;
+    background:linear-gradient(145deg,#1c8f78,#0c6a58); color:#fff; font-weight:750; font-size:12.5px;
+  }
+  .user-name { font-size:12.5px; font-weight:650; color:#fff; }
+  .user-role { font-size:10.5px; color:rgba(207,227,225,.6); margin-top:1px; }
+  .panel-switch { display:flex; gap:6px; }
+  .panel-switch button {
+    flex:1; border:1px solid transparent; border-radius:8px; padding:7px 6px;
+    font-size:11px; font-weight:700; background:rgba(255,255,255,.05); color:rgba(207,227,225,.62);
+  }
+  .panel-switch button.on { background:#1c8f78; color:#fff; box-shadow:0 4px 14px rgba(28,143,120,.4); }
+
+  /* ── main ── */
+  .main { flex:1; min-width:0; padding:26px 30px 48px; }
+  .page-head { display:flex; align-items:flex-start; gap:18px; flex-wrap:wrap; margin-bottom:18px; }
+  .page-title { flex:1 1 360px; min-width:240px; }
+  .page-title h1 { margin:0; font-size:26px; font-weight:800; letter-spacing:-.025em; color:#103034; }
+  .page-title p { margin:5px 0 0; font-size:13px; color:var(--muted); max-width:620px; line-height:1.5; }
+  .head-tools { margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .search-wrap {
+    display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line);
+    border-radius:999px; padding:0 14px; height:40px; box-shadow:var(--shadow-sm);
+  }
+  .search-wrap:focus-within { border-color:#a9d5ca; box-shadow:0 0 0 4px rgba(14,138,114,.09); }
+  .search-wrap span { color:var(--faint); font-size:15px; }
+  .search-wrap input { border:0; outline:0; background:transparent; font-size:13px; width:180px; color:var(--ink); }
+  .search-wrap input::placeholder { color:#a7b6b9; }
+  .role-chip { font-size:11.5px; font-weight:750; padding:7px 13px; border-radius:999px; background:var(--brand-soft); color:var(--brand-700); }
+  .icon-btn {
+    width:40px; height:40px; border-radius:999px; border:1px solid var(--line); background:#fff;
+    color:var(--muted); font-size:15px; display:grid; place-items:center; box-shadow:var(--shadow-sm);
+  }
+  .icon-btn:hover { color:var(--brand-700); border-color:#bfe0d7; background:#f7fcfb; }
+
+  .preview-note {
+    display:flex; align-items:center; gap:8px; margin-bottom:16px; padding:10px 14px;
+    background:var(--amber-soft); color:#785b24; border:1px solid #f1dfb5; border-radius:12px;
+    font-size:12px; line-height:1.5;
+  }
+
+  /* ── shared ── */
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); overflow:hidden; }
+  .layout { display:grid; grid-template-columns:320px minmax(0,1fr); gap:18px; align-items:start; }
+  .layout-3 { display:grid; grid-template-columns:290px minmax(0,1fr) 340px; gap:16px; align-items:start; }
+
+  .list-card { background:#fff; border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); overflow:hidden; }
+  .list-head2 {
+    display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px;
+    font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:#8a9ca0; font-weight:700;
+    background:#fbfcfc; border-bottom:1px solid var(--line);
+  }
+  .list-search { padding:10px 14px; border-bottom:1px solid var(--line-2); }
+  .list-search input {
+    width:100%; height:36px; border:1px solid var(--line); border-radius:9px; padding:0 11px;
+    font-family:inherit; font-size:12.5px; color:var(--ink); outline:0; background:#fff;
+  }
+  .list-search input:focus { border-color:#a9d5ca; box-shadow:0 0 0 3px rgba(14,138,114,.08); }
+
+  .patient-row {
+    display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; text-align:left;
+    padding:12px 16px; border-bottom:1px solid var(--line-2); border-left:3px solid transparent; cursor:pointer;
+  }
+  .patient-row:hover { background:#fafcfc; }
+  .patient-row.active { background:#f2faf7; border-left-color:var(--brand-600); }
+  .patient-row .p-ava {
+    width:36px; height:36px; border-radius:50%; flex:none; display:grid; place-items:center;
+    background:var(--brand-soft); color:var(--brand-700); font-size:12px; font-weight:800;
+  }
+  .patient-row .p-body { min-width:0; flex:1; }
+  .patient-row .p-name { display:block; font-size:13.5px; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .patient-row .p-sub { display:block; font-size:11.5px; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .patient-row .p-chev { color:#a9b8bb; font-size:12px; }
+
+  .badge {
+    display:inline-flex; align-items:center; gap:5px; font-size:10px; font-weight:750;
+    letter-spacing:.06em; text-transform:uppercase; padding:4px 9px; border-radius:999px; white-space:nowrap;
+  }
+  .badge.approved,.badge.confirmed,.badge.completed,.badge.scheduled,.badge.done { background:var(--green-soft); color:var(--green); }
+  .badge.draft,.badge.pending,.badge.open,.badge.calling { background:var(--violet-soft); color:var(--violet); }
+  .badge.no_answer,.badge.cancelled,.badge.expired { background:#eef1f2; color:#64777b; }
+  .badge.preop { background:var(--amber-soft); color:var(--amber); }
+  .badge.postop { background:#e7ecfb; color:#3b5bb5; }
+
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px; border:1px solid transparent;
+    border-radius:10px; padding:9px 15px; font-size:13px; font-weight:700; text-decoration:none;
+    transition:.15s; white-space:nowrap;
+  }
+  .btn:active { transform:translateY(1px); }
+  .btn.brand { background:var(--brand-600); color:#fff; box-shadow:0 6px 18px rgba(11,122,101,.28); }
+  .btn.brand:hover { background:var(--brand-700); }
+  .btn.ghost { background:#fff; border-color:var(--line); color:#5d7075; }
+  .btn.ghost:hover { border-color:#bfe0d7; color:var(--brand-700); background:#f7fcfb; }
+  .btn.approve { background:#2f7d5d; color:#fff; }
+  .btn.decline { background:#fff; color:var(--red); border-color:#f0c9c9; }
+  .btn.call { background:#e9f1fb; color:#2b6cb0; }
+  .btn.sm { padding:6px 11px; font-size:12px; border-radius:8px; }
+
+  /* ── detail ── */
+  .detail-head {
+    display:flex; align-items:center; gap:14px; padding:18px 20px; border-bottom:1px solid var(--line-2);
+    background:#fff; flex-wrap:wrap;
+  }
+  .detail-head .d-ava {
+    width:52px; height:52px; border-radius:50%; flex:none; display:grid; place-items:center;
+    background:var(--brand-soft); color:var(--brand-700); font-size:16px; font-weight:800;
+  }
+  .detail-head .d-main { min-width:0; flex:1; }
+  .detail-head h2 { margin:0; font-size:20px; font-weight:800; letter-spacing:-.02em; display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  .detail-head .d-sub { margin-top:4px; font-size:12.5px; color:var(--muted); }
+  .detail-head .d-actions { display:flex; gap:8px; flex-wrap:wrap; }
+
+  .detail-body { padding:16px; display:flex; flex-direction:column; gap:14px; background:#f8fbfa; }
+
+  .section-card { background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-sm); padding:16px; }
+  .section-head { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+  .section-head h3 {
+    margin:0; font-size:11.5px; letter-spacing:.09em; text-transform:uppercase; color:#6d8388; font-weight:800;
+    white-space:nowrap;
+  }
+  .section-head .spacer { flex:1; }
+  .section-note { margin:0 0 12px; font-size:11.5px; color:var(--muted); line-height:1.5; }
+
+  .facts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+  .fact span { display:block; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#8a9ca0; font-weight:700; margin-bottom:3px; }
+  .fact b { font-size:13.5px; color:var(--ink); font-weight:700; }
+
+  .ver-list { display:flex; flex-direction:column; gap:10px; }
+  .ver-item { border:1px solid var(--line); border-radius:11px; padding:12px 14px; background:#fff; }
+  .ver-item.approved { background:#f3fbf8; border-color:#cfe9e1; }
+  .ver-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:7px; }
+  .ver-top .meta { font-size:11px; color:var(--muted); }
+  .ver-text { font-size:13px; line-height:1.55; color:var(--ink-2); white-space:pre-wrap; }
+  .ver-actions { display:flex; gap:7px; margin-top:10px; flex-wrap:wrap; }
+
+  .qa-item { border:1px solid var(--line); border-radius:11px; padding:12px 14px; background:#fff; }
+  .qa-item.approved { background:#f3fbf8; border-color:#cfe9e1; }
+  .qa-q { font-size:13px; font-weight:700; color:var(--ink); }
+  .qa-a { font-size:13px; color:var(--ink-2); margin-top:4px; line-height:1.5; }
+  .qa-top { display:flex; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap; }
+
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  thead th {
+    text-align:left; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#8a9ca0;
+    font-weight:800; padding:9px 10px; background:#fbfcfc; border-bottom:1px solid var(--line); white-space:nowrap;
+  }
+  tbody td { padding:11px 10px; border-bottom:1px solid var(--line-2); color:var(--ink-2); vertical-align:middle; }
+  tbody tr:last-child td { border-bottom:0; }
+  tbody tr:hover td { background:#fafcfc; }
+
+  /* ── inbound 3-col ── */
+  .call-head { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line-2); background:#fff; flex-wrap:wrap; }
+  .call-head .c-title { font-size:14px; font-weight:800; color:var(--ink); }
+  .call-head .c-sub { font-size:11.5px; color:var(--muted); margin-top:2px; }
+  .call-head .spacer { flex:1; }
+  .bubbles { padding:16px; display:flex; flex-direction:column; gap:9px; max-height:520px; overflow-y:auto; background:#fff; }
+  .bubble { max-width:82%; padding:10px 13px; border-radius:14px; font-size:12.5px; line-height:1.55; }
+  .bubble.bot { background:#f0f4f4; color:#24393d; border-bottom-left-radius:5px; align-self:flex-start; }
+  .bubble.patient { background:#ddf1e5; color:#17402a; border-bottom-right-radius:5px; align-self:flex-end; }
+  .bubble .t { display:block; font-size:9.5px; opacity:.5; margin-top:4px; text-align:right; }
+
+  .side-panel { display:flex; flex-direction:column; gap:12px; }
+  .panel-card { background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow-sm); padding:14px; }
+  .panel-card h4 { margin:0 0 9px; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:#7b8e92; font-weight:800; }
+  .req { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px dashed #e8efef; font-size:12px; }
+  .req:last-child { border-bottom:0; padding-bottom:0; }
+  .req span { color:#6b7d82; flex:none; }
+  .req b { font-weight:700; color:#1d3a3e; text-align:right; }
+
+  /* ── answers ── */
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .chip {
+    border:1px solid var(--line); background:#fff; color:#5d7075; padding:8px 15px; border-radius:999px;
+    font-size:12.5px; font-weight:650; box-shadow:var(--shadow-sm);
+  }
+  .chip:hover { border-color:#bfe0d7; color:var(--brand-700); }
+  .chip.active { background:var(--brand-600); border-color:var(--brand-600); color:#fff; }
+  .answer-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(260px,.75fr); gap:16px; align-items:start; }
+  .answer-item { background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-sm); padding:16px; margin-bottom:12px; }
+  .answer-item h3 { margin:0 0 8px; font-size:14px; font-weight:800; color:var(--ink); }
+  .tags { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:9px; }
+  .tag { font-size:10px; font-weight:700; padding:3px 8px; border-radius:999px; background:var(--brand-soft); color:var(--brand-700); }
+  .answer-item p { margin:0; font-size:13px; line-height:1.55; color:var(--ink-2); }
+  .answer-side { background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-sm); padding:18px; color:var(--muted); font-size:12.5px; line-height:1.6; }
+
+  /* ── outbound workspace ── */
+  .ob-grid { display:grid; grid-template-columns:1.6fr 1fr; gap:16px; margin-bottom:16px; align-items:stretch; }
+  .ob-card { padding:24px 26px; display:flex; flex-direction:column; }
+  .ob-kicker { font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--brand-700); font-weight:800; margin-bottom:7px; }
+  .ob-head { display:flex; align-items:center; gap:10px; justify-content:space-between; flex-wrap:wrap; }
+  .ob-head h2 { margin:0; font-size:20px; font-weight:800; letter-spacing:-.025em; }
+  .pill { font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:5px 10px; border-radius:999px; background:var(--brand-soft); color:var(--brand-700); }
+  .pill.muted { background:#eef2f2; color:#7a8c90; }
+  .ob-sub { margin:7px 0 18px; font-size:12.5px; color:var(--muted); line-height:1.55; }
+  .ob-file { border:1px dashed #b5d4cd; background:#f7faf9; border-radius:12px; padding:18px 20px; margin-bottom:18px; }
+  .ob-file label { font-size:11px; font-weight:800; color:#526c6c; display:block; margin-bottom:9px; }
+  .ob-file-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .ob-file-row span { font-size:12px; color:var(--muted); }
+  .ob-file p { margin:10px 0 0; font-size:11.5px; color:var(--muted); }
+  .ob-check { list-style:none; margin:0 0 18px; padding:0; display:flex; flex-direction:column; gap:10px; font-size:12.5px; color:var(--ink-2); }
+  .ob-check li::before { content:"✓"; color:var(--brand-600); font-weight:800; margin-right:8px; }
+  .ob-list { overflow:hidden; }
+  .ob-list-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:22px 26px 16px; flex-wrap:wrap; }
+  .ob-list-head h2 { margin:0; font-size:20px; font-weight:800; letter-spacing:-.025em; }
+  .ob-list-head p { margin:5px 0 0; font-size:12px; color:var(--muted); }
+  .ob-foot { padding:13px 26px 20px; font-size:11.5px; color:var(--muted); line-height:1.55; border-top:1px solid var(--line-2); }
+  .actions-cell { display:flex; gap:6px; justify-content:flex-end; flex-wrap:nowrap; }
+  .ob-list table { min-width:820px; }
+  .ob-list tbody td { white-space:nowrap; }
+  .cell-patient b { display:block; white-space:nowrap; }
+  .cell-patient span { display:block; font-size:11px; color:var(--muted); white-space:nowrap; margin-top:1px; }
+
+  /* ── toast ── */
+  .toast {
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:#123f3a; color:#fff; padding:11px 18px; border-radius:11px; font-size:12.5px; font-weight:650;
+    box-shadow:0 18px 40px rgba(8,45,47,.3); opacity:0; pointer-events:none; transition:.22s; z-index:50;
+  }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  @media (max-width:1320px) {
+    .detail-head { align-items:flex-start; }
+    .detail-head .d-main { flex:1 1 160px; }
+    .detail-head .d-actions { flex-basis:100%; }
+    .detail-head .d-actions .btn { flex:1; }
+    .layout { grid-template-columns:290px minmax(0,1fr); gap:16px; }
+  }
+  @media (max-width:1180px) {
+    .layout-3 {
+      grid-template-columns:290px minmax(0,1fr);
+      grid-template-areas:"list call" "list side";
+      gap:12px;
+    }
+    .layout-3 > .list-card { grid-area:list; }
+    .layout-3 > .card { grid-area:call; }
+    .layout-3 > .side-panel { grid-area:side; }
+    .facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media (max-width:1100px) {
+    .ob-card { padding:20px; }
+    .ob-head h2 { font-size:18px; }
+    .ob-list-head h2 { font-size:19px; }
+    .ob-list-head { padding:18px 20px 14px; }
+    .ob-foot { padding:12px 20px 18px; }
+  }
+  @media (max-width:900px) {
+    .ob-grid { grid-template-columns:1fr; }
+  }
+  @media (max-width:860px) {
+    .sidebar { width:76px; padding:18px 8px; }
+    .brand div:last-child, .nav-item .grow, .nav-item .count, .stage-head .label, .stage-head .chev, .user div:last-child, .panel-switch { display:none; }
+    .stage-items { padding-left:0; }
+    .nav-item, .stage-head { justify-content:center; }
+    .main { padding:18px 16px 40px; }
+    .layout, .layout-3, .answer-grid { grid-template-columns:1fr; }
+    .layout-3 { grid-template-areas:"list" "call" "side"; }
+    .detail-head .d-actions { width:100%; }
+  }
+
+  /* ───────────────────────── live wiring additions ───────────────────────── */
+  .badge.needs_help, .badge.callback, .badge.wrong_person, .badge.reschedule, .badge.unconfirmed { background:var(--violet-soft); color:var(--violet); }
+  .badge.failed, .badge.busy, .badge.emergency { background:var(--red-soft); color:var(--red); }
+  .badge.urgent { background:var(--pink-soft); color:var(--pink); }
+  .badge.archived, .badge.declined { background:#eef1f2; color:#64777b; }
+  .badge.warn, .badge.postponed, .badge.planned { background:var(--amber-soft); color:var(--amber); }
+  .badge.answered { background:var(--brand-soft); color:var(--brand-700); }
+  .badge.allowed { background:var(--green-soft); color:var(--green); }
+
+  .overlay { position:fixed; inset:0; z-index:80; display:none; place-items:center; padding:20px;
+    background:radial-gradient(900px 500px at 50% 0%, rgba(13,63,66,.55), rgba(8,45,47,.72)); backdrop-filter:blur(6px); }
+  .overlay.show { display:grid; }
+  .modal-card, .login-card { width:100%; max-width:540px; background:#fff; border-radius:18px; padding:24px 24px 20px;
+    box-shadow:0 24px 60px rgba(8,45,47,.22); max-height:92vh; overflow-y:auto; }
+  .login-card { max-width:400px; padding:30px 28px 26px; }
+  .modal-card.wide { max-width:760px; }
+  .modal-card h2, .login-card h2 { margin:0 0 6px; font-size:19px; font-weight:800; letter-spacing:-.02em; }
+  .modal-sub { margin:0 0 16px; font-size:12.5px; color:var(--muted); line-height:1.55; }
+  .modal-card label, .login-card label { display:block; font-size:11.5px; font-weight:700; color:#63767b; margin:0 0 6px; letter-spacing:.02em; }
+  .field { width:100%; padding:11px 13px; border:1px solid var(--line); border-radius:10px; font-size:13.5px; margin-bottom:14px;
+    outline:0; transition:.15s; background:#fcfdfd; font-family:inherit; color:var(--ink); }
+  .field:focus { border-color:#a9d5ca; box-shadow:0 0 0 4px rgba(14,138,114,.09); background:#fff; }
+  textarea.field { min-height:110px; resize:vertical; line-height:1.5; }
+  .field[readonly] { background:#f1f5f5; color:#5d7075; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .check { display:flex; align-items:center; gap:8px; font-weight:600; margin-bottom:14px; }
+  .check input { width:auto; margin:0; }
+  .err { color:var(--red); font-size:12.5px; min-height:17px; margin-bottom:8px; white-space:pre-wrap; }
+  .modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:6px; }
+  .toast.bad { background:#a13a3a; }
+  .login-brand { display:flex; align-items:center; gap:11px; margin-bottom:22px; }
+  .login-brand b { display:block; font-size:14.5px; color:var(--ink); }
+  .login-brand span { font-size:11.5px; color:var(--muted); }
+  .loading { padding:26px; color:var(--faint); font-size:13px; text-align:center; }
+  .empty-state { text-align:center; padding:56px 20px; color:var(--muted); }
+  .empty-state .big { font-size:38px; opacity:.5; }
+  .empty-state h3 { margin:10px 0 5px; color:var(--ink); font-size:16px; }
+  .empty-state p { margin:0; font-size:13px; }
+  .mini-table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .mini-table th, .mini-table td { padding:8px 10px; text-align:left; }
+  .attempts-row td { background:#f7fbfa; }
+  .t-name { font-weight:700; color:#1a3a3d; }
+  .sub { color:var(--muted); font-size:11.5px; margin-top:3px; }
+  .mute { color:var(--muted); font-size:12px; }
+  .seg { display:flex; gap:4px; background:#eef3f3; padding:3px; border-radius:999px; }
+  .seg button { border:0; background:transparent; border-radius:999px; padding:5px 12px; font-size:11.5px; font-weight:700; color:#70848a; cursor:pointer; }
+  .seg button.on { background:var(--brand-600); color:#fff; }
+  .call-pick { display:flex; flex-direction:column; gap:2px; margin-bottom:12px; }
+  .call-pick button { display:flex; justify-content:space-between; gap:12px; border:0; background:transparent; text-align:left; padding:9px 12px;
+    border-radius:9px; font-size:12.5px; color:var(--ink-2); cursor:pointer; }
+  .call-pick button:hover { background:#f6fafa; }
+  .call-pick button.active { background:var(--brand-soft); }
+  .cb-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; align-items:center; padding:16px 20px; margin-bottom:10px; }
+  .cb-item.urgent { border-left:4px solid var(--pink); }
+  .cb-item.closed { opacity:.72; }
+  .cb-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .cb-phone { margin-top:3px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .cb-issue { margin-top:9px; font-size:13px; color:#33494d; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .cb-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .stage-note { background:var(--amber-soft); color:#785b24; border:1px solid #f1dfb5; border-radius:12px; padding:12px 15px; font-size:12px; line-height:1.55; margin-bottom:16px; }
+  .answer-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+  .answer-tags { display:flex; gap:5px; flex-wrap:wrap; margin:0 0 8px; }
+  .answer-tag { background:var(--brand-soft); color:var(--brand-700); border-radius:999px; padding:3px 9px; font-size:11px; font-weight:700; }
+  .inline-error { color:var(--red); font-size:12px; margin-top:10px; white-space:pre-wrap; }
+  @media (max-width:900px) { .row2 { grid-template-columns:1fr; } .cb-item { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ───────── sidebar ───────── -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">🦴</div>
+      <div>
+        <div class="brand-name">Clinic Desk</div>
+        <div class="brand-sub">Dr. Pushpak Samal</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <div class="stage">
+        <button class="stage-head" data-stage="opd" data-section="confirmed">
+          <span class="dot opd"></span><span class="label">OPD</span><span class="chev">⌄</span>
+        </button>
+        <div class="stage-items">
+          <button class="nav-item" data-stage="opd" data-section="patients"><span class="ico">👥</span><span class="grow">New callers</span><span class="count" id="cOpdNew">0</span></button>
+          <button class="nav-item" data-stage="opd" data-section="confirmed"><span class="ico">✅</span><span class="grow">Confirmed patients</span><span class="count" id="cOpd">0</span></button>
+          <button class="nav-item" data-stage="opd" data-section="outbound"><span class="ico">🗓</span><span class="grow">Outbound reminders</span></button>
+          <button class="nav-item" data-stage="opd" data-section="answers"><span class="ico">💬</span><span class="grow">Doctor answers</span></button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <button class="stage-head" data-stage="preop" data-section="patients">
+          <span class="dot preop"></span><span class="label">PRE-OP</span><span class="chev">⌄</span>
+        </button>
+        <div class="stage-items">
+          <button class="nav-item" data-stage="preop" data-section="patients"><span class="ico">👥</span><span class="grow">Patients</span><span class="count" id="cPre">0</span></button>
+          <button class="nav-item" data-stage="preop" data-section="inbound"><span class="ico">📞</span><span class="grow">Inbound calls</span></button>
+          <button class="nav-item" data-stage="preop" data-section="outbound"><span class="ico">🗓</span><span class="grow">Outbound reminders</span></button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <button class="stage-head" data-stage="postop" data-section="patients">
+          <span class="dot postop"></span><span class="label">POST-OP</span><span class="chev">⌄</span>
+        </button>
+        <div class="stage-items">
+          <button class="nav-item" data-stage="postop" data-section="patients"><span class="ico">👥</span><span class="grow">Patients</span><span class="count" id="cPost">0</span></button>
+          <button class="nav-item" data-stage="postop" data-section="inbound"><span class="ico">📞</span><span class="grow">Inbound calls</span></button>
+          <button class="nav-item" data-stage="postop" data-section="outbound"><span class="ico">🗓</span><span class="grow">Outbound reminders</span></button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <button class="stage-head" data-stage="clinic" data-section="callbacks">
+          <span class="dot" style="background:#d97a2b"></span><span class="label">TASKS</span><span class="chev">⌄</span>
+        </button>
+        <div class="stage-items">
+          <button class="nav-item" data-stage="clinic" data-section="callbacks"><span class="ico">📞</span><span class="grow">Callbacks</span><span class="count" id="cCb">0</span></button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="side-foot">
+      <div class="user">
+        <div class="avatar" id="userAvatar">PS</div>
+        <div>
+          <div class="user-name" id="userName">Dr. Pushpak Samal</div>
+          <div class="user-role" id="userRole">Doctor (admin)</div>
+        </div>
+      </div>
+      <div class="panel-switch" id="panelSwitch">
+        <button data-panel="doctor" class="on">Doctor panel</button>
+        <button data-panel="assistant">Assistant panel</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ───────── main ───────── -->
+  <main class="main">
+    <header class="page-head">
+      <div class="page-title">
+        <h1 id="pageTitle">OPD · Confirmed patients</h1>
+        <p id="pageSub"></p>
+      </div>
+      <div class="head-tools">
+        <div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Search name or phone" autocomplete="off"></div>
+        <span class="role-chip" id="roleChip">Doctor</span>
+        <button class="icon-btn" id="refreshBtn" title="Refresh">↻</button>
+        <button class="icon-btn" id="signOutBtn" title="Sign out">⏻</button>
+      </div>
+    </header>
+
+    <div id="content"></div>
+  </main>
+</div>
+
+<!-- ── login ── -->
+<div class="overlay" id="loginOverlay">
+  <form class="login-card" id="loginForm">
+    <div class="login-brand">
+      <div class="brand-icon" style="background:linear-gradient(145deg,#13947c,#0a6b59)">🦴</div>
+      <div><b>Clinic Desk</b><span>Voice dashboard</span></div>
+    </div>
+    <h2>Staff sign in</h2>
+    <p class="modal-sub">Enter the clinic admin key to open the dashboard.</p>
+    <label for="keyInput">Admin key</label>
+    <input class="field" id="keyInput" type="password" autocomplete="current-password" placeholder="ADMIN_API_KEY" required>
+    <label for="apiInput">Server address</label>
+    <input class="field" id="apiInput" type="url" placeholder="https://xxxx.ngrok-free.app" required>
+    <div class="err" id="loginErr"></div>
+    <button class="btn brand" type="submit" style="width:100%">Open dashboard</button>
+  </form>
+</div>
+
+<div class="overlay" id="modalOverlay"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ───────────────────────── config & state ───────────────────────── */
+const $ = (id) => document.getElementById(id);
+const API_STAGE = { opd: "opd", preop: "pre_op", postop: "post_op" };
+const KEY_OF = { opd: "opd", pre_op: "preop", post_op: "postop" };
+const STAGE_LABEL = { opd: "OPD", pre_op: "PRE-OP", post_op: "POST-OP" };
+const STAGE_BADGE = { opd: "confirmed", pre_op: "preop", post_op: "postop" };
+const IST = "Asia/Kolkata";
+const REFRESH_MS = 20000;
+
+function defaultApi() {
+  if (location.protocol.startsWith("http")) return location.origin;
+  return (localStorage.getItem("apiBase") || "http://127.0.0.1:8000").replace(/\/$/, "");
+}
+
+const state = {
+  key: sessionStorage.getItem("adminKey") || "",
+  api: defaultApi(),
+  stage: "opd", section: "confirmed",
+  panel: "doctor",
+  search: "",
+  selected: { opd: null, preop: null, postop: null },
+  selectedCaller: null, callerFilter: "open", callerLang: "en",
+  callIndex: {},                    // key -> chosen inbound call
+  cbFilter: "pending",
+  data: { callers: [], callbacks: [], reminders: [], patients: [] },
+  profiles: {}, pendingProfile: new Set(),
+  callerDetails: {}, pendingCaller: new Set(),
+  attemptsOpen: {}, attemptsCache: {},
+  modal: null,
+  answers: { config: null, category: "injury_guidance", edit: null, loading: false, error: "", saving: false },
+  timer: null, loading: false,
+};
+
+const TITLES = {
+  "opd:patients": ["OPD · New callers", "New callers waiting for staff approval. A caller becomes a patient only after approval."],
+  "opd:confirmed": ["OPD · Confirmed patients", "Approved patients with their instructions, Q&A and reminder history."],
+  "opd:outbound": ["OPD · Outbound reminders", "Import appointments, review patients and manage reminder calls."],
+  "opd:answers": ["OPD · Doctor answers", "Clinic-wide approved answers used for new and unconfirmed callers."],
+  "preop:patients": ["PRE-OP · Patients", "Patients moved to pre-op. Open a patient to manage the surgery plan and preparation."],
+  "preop:inbound": ["PRE-OP · Inbound calls", "Read the call transcript and patient context. Instructions and Q&A are managed in the patient profile."],
+  "preop:outbound": ["PRE-OP · Outbound reminders", "Preparation reminder calls and their outcomes."],
+  "postop:patients": ["POST-OP · Patients", "Patients in recovery. Open a patient to manage recovery information."],
+  "postop:inbound": ["POST-OP · Inbound calls", "Read the call transcript and patient context. Instructions and Q&A are managed in the patient profile."],
+  "postop:outbound": ["POST-OP · Outbound reminders", "Recovery calls arrive with Stage 3. Existing reminders are shown read-only."],
+  "clinic:callbacks": ["Callbacks", "Patients the clinic needs to call back. Mark each one Done after you have called."],
+};
+
+/* ───────────────────────── helpers ───────────────────────── */
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const initials = (name) => (name || "?").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+const label = (s) => String(s || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const badge = (text, cls) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`;
+const isDoctor = () => state.panel === "doctor";
+const actor = () => (isDoctor() ? "Dr. Pushpak Samal" : "Clinic Assistant");
+const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
+const LANGS = { en: "English", hi: "Hindi", or: "Odia" };
+
+function fmtDate(iso) { return iso ? new Date(iso).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: IST }) : "–"; }
+function fmtDay(value) { return value ? new Date(value + "T12:00:00+05:30").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: IST }) : "–"; }
+function fmtDateTime(iso) {
+  return iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: IST }) : "–";
+}
+function fmtPhone(p) {
+  const raw = String(p || "").trim();
+  const m = /^\+91(\d{5})(\d{5})$/.exec(raw.replace(/[^\d+]/g, ""));
+  return m ? "+91 " + m[1] + " " + m[2] : (raw || "–");
+}
+function inputTimeIST(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? new Date(date.getTime() + 330 * 60000).toISOString().slice(0, 16) : "";
+}
+const inIST = (v) => v + (v.length === 16 ? ":00" : "") + "+05:30";
+
+function toast(msg, bad) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.className = "toast"; }, 3400);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(state.api.replace(/\/$/, "") + path, {
+    ...opts,
+    headers: {
+      "X-API-Key": state.key,
+      "ngrok-skip-browser-warning": "1",
+      ...(opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  if (res.status === 401) { signOut("Wrong admin key."); throw new Error("401"); }
+  if (res.status === 503) throw new Error("Admin API is off (ADMIN_API_KEY is not set on the server).");
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const body = await res.json();
+      detail = Array.isArray(body.detail) ? body.detail.map((d) => (d.loc ? d.loc.slice(-1)[0] + ": " : "") + d.msg).join("; ") : body.detail;
+    } catch (e) { /* ignore */ }
+    throw new Error(detail || "Request failed (" + res.status + ")");
+  }
+  return res.json();
+}
+
+/* ───────────────────────── sign in / out ───────────────────────── */
+function showLogin(msg) {
+  $("apiInput").value = state.api;
+  $("loginErr").textContent = msg || "";
+  $("loginOverlay").classList.add("show");
+  setTimeout(() => $("keyInput").focus(), 60);
+}
+function signOut(msg) {
+  sessionStorage.removeItem("adminKey");
+  state.key = "";
+  state.profiles = {}; state.callerDetails = {}; state.attemptsOpen = {}; state.attemptsCache = {};
+  state.answers.config = null; state.answers.edit = null;
+  closeModal();
+  clearInterval(state.timer);
+  showLogin(msg);
+}
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  state.key = $("keyInput").value.trim();
+  try { state.api = new URL($("apiInput").value.trim()).origin; }
+  catch (err) { $("loginErr").textContent = "Enter a full address, like http://127.0.0.1:8000"; return; }
+  try {
+    await api("/staff/overview");
+    sessionStorage.setItem("adminKey", state.key);
+    localStorage.setItem("apiBase", state.api);
+    $("loginOverlay").classList.remove("show");
+    $("keyInput").value = "";
+    start();
+  } catch (err) {
+    if (err.message !== "401") $("loginErr").textContent = "Could not connect: " + err.message;
+  }
+});
+$("signOutBtn").addEventListener("click", () => signOut(""));
+$("refreshBtn").addEventListener("click", () => load(true));
+
+/* ───────────────────────── data ───────────────────────── */
+async function load(manual) {
+  if (state.loading) return;
+  state.loading = true;
+  try {
+    const [callers, callbacks, reminders, patients] = await Promise.all([
+      api("/staff/callers?limit=500"), api("/staff/callbacks?limit=300"),
+      api("/appointments"), api("/staff/patients?limit=500"),
+    ]);
+    state.data = { callers, callbacks, reminders, patients };
+    const pid = state.stage !== "clinic" && state.section !== "answers" ? selectedId(state.stage) : null;
+    if (pid) { try { state.profiles[pid] = await api("/staff/patients/" + pid); } catch (e) { /* keep old */ } }
+    for (const id of Object.keys(state.attemptsOpen)) {
+      try { state.attemptsCache[id] = await api(`/appointments/${id}/attempts`); } catch (e) { /* keep old */ }
+    }
+    render();
+    if (manual) toast("Refreshed");
+  } catch (err) {
+    if (err.message !== "401" && manual) toast(err.message, true);
+  } finally {
+    state.loading = false;
+  }
+}
+function start() {
+  load();
+  clearInterval(state.timer);
+  state.timer = setInterval(() => { if (!document.hidden && !state.modal) load(); }, REFRESH_MS);
+}
+
+const patientsIn = (stage) => (state.data.patients || []).filter((p) => p.stage === stage);
+const matches = (obj, fields) => {
+  const q = state.search.trim().toLowerCase();
+  return !q || fields.some((f) => String(obj[f] ?? "").toLowerCase().includes(q));
+};
+function selectedId(stageKey) {
+  if (!API_STAGE[stageKey]) return null;
+  const list = patientsIn(API_STAGE[stageKey]).filter((p) => matches(p, ["full_name", "phone_number"]));
+  const chosen = state.selected[stageKey];
+  const found = list.find((p) => p.id === chosen) || list[0];
+  return found ? found.id : null;
+}
+const patientById = (id) => (state.data.patients || []).find((p) => p.id === id);
+const callerOfPatient = (pid) => (state.data.callers || []).find((c) => c.patient_id === pid);
+
+async function ensureProfile(pid) {
+  if (!pid || state.profiles[pid] || state.pendingProfile.has(pid)) return;
+  state.pendingProfile.add(pid);
+  try { state.profiles[pid] = await api("/staff/patients/" + pid); render(); }
+  catch (err) { toast(err.message, true); }
+  finally { state.pendingProfile.delete(pid); }
+}
+async function refreshProfile(pid) { state.profiles[pid] = await api("/staff/patients/" + pid); render(); }
+async function ensureCaller(id) {
+  if (!id || state.callerDetails[id] || state.pendingCaller.has(id)) return;
+  state.pendingCaller.add(id);
+  try { state.callerDetails[id] = await api("/staff/callers/" + id); render(); }
+  catch (err) { toast(err.message, true); }
+  finally { state.pendingCaller.delete(id); }
+}
+
+/* ───────────────────────── render ───────────────────────── */
+function setCount(id, n) { const el = $(id); if (el) el.textContent = n; }
+
+function render() {
+  const key = `${state.stage}:${state.section}`;
+  const [title, sub] = TITLES[key] || ["Clinic Desk", ""];
+  $("pageTitle").textContent = title;
+  $("pageSub").textContent = sub;
+  $("roleChip").textContent = isDoctor() ? "Doctor" : "Assistant";
+  $("userRole").textContent = isDoctor() ? "Doctor (admin)" : "Assistant";
+  $("userName").textContent = isDoctor() ? "Dr. Pushpak Samal" : "Clinic Assistant";
+  $("userAvatar").textContent = isDoctor() ? "PS" : "CA";
+  document.querySelectorAll("#panelSwitch button").forEach((b) => b.classList.toggle("on", b.dataset.panel === state.panel));
+  document.querySelectorAll(".stage-head").forEach((el) => el.classList.toggle("active", el.dataset.stage === state.stage));
+  document.querySelectorAll(".nav-item[data-section]").forEach((el) =>
+    el.classList.toggle("active", el.dataset.stage === state.stage && el.dataset.section === state.section));
+
+  setCount("cOpdNew", (state.data.callers || []).filter((c) => c.status === "open").length);
+  setCount("cOpd", patientsIn("opd").length);
+  setCount("cPre", patientsIn("pre_op").length);
+  setCount("cPost", patientsIn("post_op").length);
+  setCount("cCb", (state.data.callbacks || []).filter((c) => c.status === "pending").length);
+
+  let html = "";
+  if (state.stage === "opd") {
+    if (state.section === "patients") html = viewNewCallers();
+    else if (state.section === "confirmed") html = viewPatients("opd");
+    else if (state.section === "outbound") html = viewOutbound("opd");
+    else html = viewAnswers();
+  } else if (state.stage === "preop" || state.stage === "postop") {
+    if (state.section === "patients") html = viewPatients(state.stage);
+    else if (state.section === "inbound") html = viewInbound(state.stage);
+    else html = viewOutbound(state.stage);
+  } else {
+    html = viewCallbacks();
+  }
+  // keep the answers editor untouched while the doctor is typing
+  if (state.stage === "opd" && state.section === "answers" && state.answers.edit && $("answerForm")) return;
+  $("content").innerHTML = html;
+
+  if (state.section === "patients" && state.stage === "opd") ensureCaller(selectedCallerId());
+  if (API_STAGE[state.stage] && (state.section === "patients" || state.section === "confirmed")) ensureProfile(selectedId(state.stage));
+  if (API_STAGE[state.stage] && state.section === "inbound") {
+    const c = callerOfPatient(selectedId(state.stage));
+    if (c) ensureCaller(c.id);
+    ensureProfile(selectedId(state.stage));
+  }
+}
+
+function emptyState(icon, title, text) {
+  return `<div class="card"><div class="empty-state"><div class="big">${icon}</div><h3>${esc(title)}</h3><p>${esc(text)}</p></div></div>`;
+}
+function sectionCard(title, body, action = "") {
+  return `<div class="section-card"><div class="section-head"><h3>${title}</h3><span class="spacer"></span>${action}</div>${body}</div>`;
+}
+function facts(list) { return `<div class="facts">${list.map(([k, v]) => `<div class="fact"><span>${esc(k)}</span><b>${esc(v ?? "–")}</b></div>`).join("")}</div>`; }
+function detailHeader({ name, badgeText, badgeCls, sub, actions }) {
+  return `<div class="detail-head"><div class="d-ava">${esc(initials(name))}</div>
+    <div class="d-main"><h2>${esc(name)} ${badgeText ? badge(badgeText, badgeCls) : ""}</h2><div class="d-sub">${sub}</div></div>
+    <div class="d-actions">${actions}</div></div>`;
+}
+function patientList(items, activeId, stageKey) {
+  const rows = items.map((p) => `<button class="patient-row ${p.id === activeId ? "active" : ""}" data-pick="${stageKey}" data-id="${p.id}">
+      <span class="p-ava">${esc(initials(p.full_name))}</span>
+      <span class="p-body"><span class="p-name">${esc(p.full_name)}</span><span class="p-sub">${esc(fmtPhone(p.phone_number))}</span></span>
+      ${p.call_opted_out ? badge("Opted out", "failed") : ""}<span class="p-chev">›</span></button>`).join("");
+  return `<div class="list-card"><div class="list-head2"><span>Patients (${items.length})</span><span>Newest</span></div>
+    ${rows || '<div class="loading">No patient matches the search.</div>'}</div>`;
+}
+
+/* ── OPD · new callers ── */
+function selectedCallerId() {
+  const list = (state.data.callers || []).filter((c) => (state.callerFilter === "all" || c.status === state.callerFilter) && matches(c, ["name", "phone"]));
+  const found = list.find((c) => c.id === state.selectedCaller) || list[0];
+  return found ? found.id : null;
+}
+function viewNewCallers() {
+  const all = state.data.callers || [];
+  const n = { open: 0, approved: 0, declined: 0, all: all.length };
+  all.forEach((c) => { if (n[c.status] !== undefined) n[c.status]++; });
+  const chips = [["open", "Waiting"], ["approved", "Approved"], ["declined", "Declined"], ["all", "All"]]
+    .map(([f, t]) => `<button class="chip${state.callerFilter === f ? " active" : ""}" data-act="caller-filter" data-f="${f}">${t} <span style="opacity:.6">${n[f]}</span></button>`).join("");
+  const list = all.filter((c) => (state.callerFilter === "all" || c.status === state.callerFilter) && matches(c, ["name", "phone"]));
+  if (!list.length) return `<div class="chips">${chips}</div>` + emptyState("🌿", "All caught up", "No callers in this list.");
+  const id = selectedCallerId();
+  const c = list.find((x) => x.id === id) || list[0];
+  const rows = list.map((x) => `<button class="patient-row ${x.id === c.id ? "active" : ""}" data-act="pick-caller" data-id="${x.id}">
+      <span class="p-ava">${esc(initials(x.name))}</span>
+      <span class="p-body"><span class="p-name">${esc(x.name || "Unknown caller")}</span><span class="p-sub">${esc(fmtPhone(x.phone))}</span></span>
+      ${badge(label(x.status), x.status === "open" ? "open" : x.status)}<span class="p-chev">›</span></button>`).join("");
+  return `<div class="chips">${chips}</div><div class="layout">
+    <div class="list-card"><div class="list-head2"><span>Callers (${list.length})</span><span>Latest</span></div>${rows}</div>
+    ${callerDetail(c)}</div>`;
+}
+function callerDetail(c) {
+  const d = state.callerDetails[c.id];
+  const calls = d && d.calls ? d.calls : [];
+  const call = calls[0];
+  const actions = c.status === "open"
+    ? `<button class="btn decline" data-act="decline-person" data-id="${c.id}">Decline</button>
+       <button class="btn brand" data-act="approve-person" data-id="${c.id}">✓ Approve patient</button>` : "";
+  const note = c.status === "approved"
+    ? `Approved${c.patient_id ? " · patient record #" + c.patient_id : ". No patient record: the date of birth is missing."}`
+    : c.status === "declined" ? "Declined. Personal data was removed; the number is kept." : "A new caller stays here until staff verify the details and approve. Approval creates or links exactly one patient.";
+  const requests = call && (call.callbacks || []).length
+    ? call.callbacks.map((cb) => `<div class="fact" style="margin-bottom:8px"><span>${esc(label(cb.urgency))} · ${esc(label(cb.status))}</span><b>${esc(cb.issue)}${cb.preferred_slot ? " · " + esc(cb.preferred_slot) : ""}</b></div>`).join("")
+    : '<p class="section-note" style="margin:0">No follow-up request on the latest call.</p>';
+  const msgs = call ? call.messages || [] : [];
+  const hasEn = msgs.some((m) => m.text_en);
+  const lang = state.callerLang === "en" && hasEn ? "en" : "orig";
+  const bubbles = msgs.map((m) => `<div class="bubble ${m.role === "bot" ? "bot" : "patient"}">${esc(lang === "en" ? (m.text_en || m.text) : m.text)}</div>`).join("")
+    || '<p class="section-note" style="margin:0;padding:16px">No lines saved for this call.</p>';
+  return `<div class="card">${detailHeader({
+    name: c.name || "Unknown caller", badgeText: c.status === "open" ? "Needs approval" : label(c.status), badgeCls: c.status === "open" ? "open" : c.status,
+    sub: `${esc(fmtPhone(c.phone))} · ${esc(c.total_calls)} call${c.total_calls === 1 ? "" : "s"} · last call ${esc(fmtDate(c.last_call_at))}`, actions })}
+    <div class="detail-body">
+      ${sectionCard("Caller summary", d ? `<p class="section-note" style="margin:0;white-space:pre-wrap">${esc(call && call.summary ? call.summary : "No summary saved.")}</p>` : '<div class="loading">Loading…</div>')}
+      ${sectionCard("Requests", requests)}
+      ${sectionCard("Registration", `<p class="section-note" style="margin:0">${esc(note)}</p>`)}
+      ${sectionCard("Latest conversation",
+        `<div class="bubbles" style="padding:0;max-height:380px">${bubbles}</div>`,
+        hasEn ? `<div class="seg"><button data-act="caller-lang" data-lang="en" class="${lang === "en" ? "on" : ""}">English</button><button data-act="caller-lang" data-lang="orig" class="${lang === "orig" ? "on" : ""}">Original</button></div>` : "")}
+    </div></div>`;
+}
+
+/* ── patients of a stage (OPD confirmed / PRE-OP / POST-OP) ── */
+function versionItem(it, pid) {
+  const approved = it.status === "approved";
+  const isQ = it.question !== undefined;
+  const pre = isQ ? "q" : "inst";
+  const acts = [];
+  if (it.status === "draft" || approved) acts.push(`<button class="btn ghost sm" data-act="${pre}-edit" data-pid="${pid}" data-id="${it.id}">${approved ? "Edit (new draft)" : "Edit"}</button>`);
+  if (it.status === "draft" && isDoctor()) acts.push(`<button class="btn approve sm" data-act="${pre}-approve" data-pid="${pid}" data-id="${it.id}">✓ Approve</button>`);
+  if ((it.status === "draft" || approved) && isDoctor()) acts.push(`<button class="btn decline sm" data-act="${pre}-archive" data-pid="${pid}" data-id="${it.id}">Archive</button>`);
+  const who = approved ? ` · approved by ${esc(it.approved_by || "?")}${it.approved_at ? " · " + esc(fmtDateTime(it.approved_at)) : ""}` : ` · by ${esc(it.created_by || "?")}`;
+  const body = isQ ? `<div class="qa-q">Q: ${esc(it.question)}</div><div class="qa-a">A: ${esc(it.answer)}</div>` : `<div class="ver-text">${esc(it.instruction_text)}</div>`;
+  return `<div class="${isQ ? "qa-item" : "ver-item"} ${esc(it.status)}"><div class="${isQ ? "qa-top" : "ver-top"}">${badge(label(it.status), it.status)}
+    <span class="meta">v${esc(it.version)}${who}${it.status === "draft" && it.supersedes_id ? " · replaces the live version once approved" : ""}</span></div>
+    ${body}${acts.length ? `<div class="ver-actions">${acts.join("")}</div>` : ""}</div>`;
+}
+function reminderTable(rows) {
+  if (!rows.length) return '<p class="section-note" style="margin:0">No reminders yet.</p>';
+  return `<div class="table-wrap"><table><thead><tr><th>Appointment / surgery</th><th>Reminder call</th><th>Status</th><th>Outcome</th><th>Attempts</th><th></th></tr></thead>
+    <tbody>${rows.map((a) => `<tr><td>${esc(fmtDateTime(a.appointment_at))}</td><td>${a.scheduled_call_at ? esc(fmtDateTime(a.scheduled_call_at)) : "–"}</td>
+      <td>${badge(label(a.status), a.status)}</td><td>${a.outcome ? badge(label(a.outcome), a.outcome) : "–"}</td><td>${esc(a.attempts)}</td>
+      <td style="text-align:right"><button class="btn ghost sm" data-act="appt-attempts" data-id="${a.id}">${state.attemptsOpen[a.id] ? "Hide attempts" : "Attempts"}</button></td></tr>
+      ${state.attemptsOpen[a.id] ? `<tr class="attempts-row"><td colspan="6">${attemptsTable(a.id)}</td></tr>` : ""}`).join("")}</tbody></table></div>`;
+}
+function attemptsTable(id) {
+  const a = state.attemptsCache[id];
+  if (!a) return '<div class="loading">Loading attempts…</div>';
+  if (!Array.isArray(a)) return `<p class="inline-error">${esc(a.error || "Could not load attempts.")}</p>`;
+  if (!a.length) return '<div class="mute" style="padding:6px 0">No call attempts yet.</div>';
+  return `<table class="mini-table"><thead><tr><th>#</th><th>Placed (IST)</th><th>Result</th><th>Answered</th><th>Duration</th><th>Hangup</th><th>Provider call</th></tr></thead><tbody>
+    ${a.map((x) => `<tr><td>${esc(x.attempt_no)}</td><td>${esc(fmtDateTime(x.placed_at))}</td><td>${x.outcome ? badge(label(x.outcome), x.outcome) : "–"}</td>
+      <td>${x.answered == null ? "–" : x.answered ? "Yes" : "No"}</td><td>${x.duration_seconds == null ? "–" : esc(x.duration_seconds) + "s"}</td>
+      <td>${esc(x.hangup_cause || "–")}</td><td>${esc((x.provider_call_id || "–").slice(0, 12))}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function planCard(prof, sk) {
+  const plan = prof.surgery_plan;
+  const edit = isDoctor() ? `<button class="btn ghost sm" data-act="plan-edit" data-pid="${prof.id}">${plan ? "✎ Edit plan" : "＋ Add surgery plan"}</button>` : "";
+  if (!plan) return sectionCard("Surgery plan", '<p class="section-note" style="margin:0">No surgery plan yet. The doctor adds the procedure and date; a patient can move to post-op only with a dated plan.</p>', edit);
+  const rows = sk === "postop"
+    ? [["Surgery", plan.procedure_name], ["Surgery date", fmtDay(plan.actual_date || plan.planned_date)], ["Surgeon", plan.surgeon], ["Status", label(plan.status)]]
+    : [["Procedure", plan.procedure_name], ["Planned date", fmtDay(plan.planned_date)], ["Surgeon", plan.surgeon], ["Status", label(plan.status)]];
+  return sectionCard(sk === "postop" ? "Surgery summary" : "Surgery plan", facts(rows) + (plan.hospital || plan.notes
+    ? `<p class="section-note" style="margin:12px 0 0">${plan.hospital ? "<b>Hospital:</b> " + esc(plan.hospital) + " " : ""}${plan.notes ? "<b>Notes:</b> " + esc(plan.notes) : ""}</p>` : ""), edit);
+}
+
+function viewPatients(sk) {
+  const api_stage = API_STAGE[sk];
+  const all = patientsIn(api_stage);
+  if (!all.length) {
+    const text = sk === "opd" ? "Approve a caller on the New callers page and they appear here."
+      : sk === "preop" ? "Open an OPD patient and choose “Move to Pre-Op” to see them here."
+      : "A pre-op patient with a dated surgery plan can be moved to Post-Op.";
+    return emptyState(sk === "opd" ? "✅" : "🩺", "No patients yet", text);
+  }
+  const list = all.filter((p) => matches(p, ["full_name", "phone_number"]));
+  const id = selectedId(sk);
+  const p = list.find((x) => x.id === id) || list[0];
+  const prof = p ? state.profiles[p.id] : null;
+  const detail = !p ? '<div class="card"><div class="loading">No patient matches the search.</div></div>'
+    : prof ? patientDetail(sk, prof) : '<div class="card"><div class="loading">Loading the patient…</div></div>';
+  return `<div class="layout">${patientList(list, p ? p.id : null, sk)}${detail}</div>`;
+}
+
+function patientDetail(sk, prof) {
+  const api_stage = API_STAGE[sk];
+  const caller = callerOfPatient(prof.id);
+  const moves = [];
+  if (isDoctor()) {
+    if (sk === "opd") moves.push(`<button class="btn brand" data-act="move" data-pid="${prof.id}" data-to="pre_op">→ Move to Pre-Op</button>`);
+    if (sk === "preop") {
+      moves.push(`<button class="btn ghost" data-act="move" data-pid="${prof.id}" data-to="opd">Cancel surgery</button>`);
+      moves.push(`<button class="btn brand" data-act="move" data-pid="${prof.id}" data-to="post_op">→ Move to Post-Op</button>`);
+    }
+  }
+  const instructionsTitle = sk === "opd" ? "Doctor instructions" : sk === "preop" ? "Pre-Op instructions" : "Recovery instructions";
+  const reminders = (prof.appointments || []).filter((a) => a.stage === api_stage);
+  const canSchedule = sk !== "postop";
+  const scheduleBtn = canSchedule && isDoctor() ? `<button class="btn ghost sm" data-act="reminder-add" data-pid="${prof.id}" data-stage="${api_stage}">＋ Schedule reminder</button>` : "";
+  const remindersNote = sk === "postop" ? '<p class="section-note" style="margin:0 0 10px">Recovery check-in calls arrive with Stage 3. Earlier reminders are listed for reference.</p>'
+    : !isDoctor() ? '<p class="section-note" style="margin:0 0 10px">The doctor schedules reminders (Doctor panel).</p>' : "";
+  const history = sk !== "opd" && (prof.episodes || []).length
+    ? sectionCard("Stage history", `<div class="table-wrap"><table class="mini-table"><thead><tr><th>Stage</th><th>Status</th><th>Started</th><th>Ended</th></tr></thead><tbody>
+        ${prof.episodes.map((e) => `<tr><td>${badge(STAGE_LABEL[e.stage] || e.stage, STAGE_BADGE[e.stage] || "open")}</td><td>${badge(label(e.status), e.status)}</td><td>${esc(fmtDateTime(e.started_at))}</td><td>${e.ended_at ? esc(fmtDateTime(e.ended_at)) : "–"}</td></tr>`).join("")}</tbody></table></div>`) : "";
+  return `<div class="card">${detailHeader({
+    name: prof.full_name, badgeText: STAGE_LABEL[api_stage], badgeCls: STAGE_BADGE[api_stage],
+    sub: `${esc(fmtPhone(prof.phone_number))} · DOB ${esc(prof.date_of_birth || "–")} · ${esc(LANGS[prof.preferred_language] || "language not set")}${caller ? " · " + esc(caller.total_calls) + " calls" : ""}`,
+    actions: `<a class="btn call" href="tel:${esc(prof.phone_number)}">📞 Call</a>${moves.join("")}` })}
+    <div class="detail-body">
+      ${sectionCard("Patient record", facts([["Full name", prof.full_name], ["Phone", fmtPhone(prof.phone_number)], ["Date of birth", prof.date_of_birth || "–"], ["Calls", prof.call_opted_out ? "Opted out" : "Allowed"]])
+        + (prof.notes ? `<p class="section-note" style="margin:12px 0 0"><b>Notes:</b> ${esc(prof.notes)}</p>` : ""),
+        `<button class="btn ghost sm" data-act="patient-edit" data-pid="${prof.id}">✎ Edit details</button>`)}
+      ${sk !== "opd" ? planCard(prof, sk) : ""}
+      ${sectionCard(instructionsTitle,
+        `<p class="section-note">The voice agent uses only <b>Approved</b> items, only for this patient and only at this stage.${isDoctor() ? "" : " Switch to the Doctor panel to approve."}</p>
+         <div class="ver-list">${(prof.instructions || []).map((i) => versionItem(i, prof.id)).join("") || '<p class="section-note" style="margin:0">No instructions yet.</p>'}</div>`,
+        `<button class="btn ghost sm" data-act="inst-add" data-pid="${prof.id}">＋ Add instruction</button>`)}
+      ${sectionCard("Approved questions & answers",
+        `<div class="ver-list">${(prof.questions || []).map((q) => versionItem(q, prof.id)).join("") || '<p class="section-note" style="margin:0">No Q&A yet.</p>'}</div>`,
+        `<button class="btn ghost sm" data-act="q-add" data-pid="${prof.id}">＋ Add Q&amp;A</button>`)}
+      ${sectionCard("Outbound reminders", remindersNote + reminderTable(reminders), scheduleBtn)}
+      ${history}
+    </div></div>`;
+}
+
+/* ── inbound calls (read-only) ── */
+function viewInbound(sk) {
+  const api_stage = API_STAGE[sk];
+  const all = patientsIn(api_stage);
+  if (!all.length) return emptyState("📞", "No patients in this stage", "Inbound calls of patients in this stage appear here.");
+  const list = all.filter((p) => matches(p, ["full_name", "phone_number"]));
+  const id = selectedId(sk);
+  const p = list.find((x) => x.id === id) || list[0];
+  if (!p) return emptyState("🔎", "No match", "No patient matches the search.");
+  const prof = state.profiles[p.id];
+  const caller = callerOfPatient(p.id);
+  const detail = caller ? state.callerDetails[caller.id] : null;
+  const calls = detail ? (detail.calls || []).filter((c) => c.direction !== "outbound") : [];
+  const ci = Math.min(state.callIndex[p.id] || 0, Math.max(calls.length - 1, 0));
+  const call = calls[ci];
+  const pick = calls.length > 1 ? `<div class="call-pick">${calls.map((c, i) => `<button class="${i === ci ? "active" : ""}" data-act="pick-call" data-pid="${p.id}" data-i="${i}"><span>${esc(fmtDateTime(c.started_at))}</span><span class="mute">${(c.messages || []).length} messages</span></button>`).join("")}</div>` : "";
+  const msgs = call ? call.messages || [] : [];
+  const center = `<div class="card"><div class="detail-head"><div class="d-main"><h2>Call with ${esc(p.full_name)}</h2>
+      <div class="d-sub">${esc(fmtPhone(p.phone_number))} · inbound${call ? " · " + esc(fmtDateTime(call.started_at)) : ""}</div></div></div>
+    <div class="detail-body">${!caller ? '<p class="section-note" style="margin:0">No inbound call is recorded for this patient yet.</p>'
+      : !detail ? '<div class="loading">Loading the calls…</div>' : !calls.length ? '<p class="section-note" style="margin:0">No inbound call is recorded for this patient yet.</p>'
+      : pick + (call.summary ? sectionCard("AI summary", `<p class="section-note" style="margin:0;white-space:pre-wrap">${esc(call.summary)}</p>`) : "")
+        + `<div class="bubbles" style="max-height:480px;border:1px solid var(--line);border-radius:12px">${msgs.map((m) => `<div class="bubble ${m.role === "bot" ? "bot" : "patient"}">${esc(m.text_en || m.text)}</div>`).join("") || '<p class="section-note" style="margin:0">No lines saved for this call.</p>'}</div>`}
+    </div></div>`;
+  const plan = prof && prof.surgery_plan;
+  const rows = sk === "preop"
+    ? [["Procedure", plan ? plan.procedure_name : "–"], ["Planned date", plan ? fmtDay(plan.planned_date) : "–"], ["Surgeon", plan ? plan.surgeon || "–" : "–"]]
+    : [["Surgery", plan ? plan.procedure_name : "–"], ["Surgery date", plan ? fmtDay(plan.actual_date || plan.planned_date) : "–"], ["Status", plan ? label(plan.status) : "–"]];
+  const right = `<div class="side-panel"><div class="section-card"><div class="section-head"><h3>${sk === "preop" ? "Pre-Op details" : "Recovery details"}</h3></div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span class="p-ava" style="width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-700);font-weight:800;font-size:12px">${esc(initials(p.full_name))}</span>
+      <div><div style="font-weight:800">${esc(p.full_name)}</div><div class="mute">${esc(fmtPhone(p.phone_number))}</div></div></div>
+    ${rows.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed #e8efef;font-size:12.5px"><span class="mute">${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}
+    <button class="btn ghost sm" style="margin-top:12px;width:100%;justify-content:center" data-stage="${sk}" data-section="patients" data-open="${p.id}">Open patient profile →</button>
+    <p class="mute" style="margin:10px 0 0;line-height:1.5">Instructions and Q&amp;A are added from the patient profile.</p></div></div>`;
+  return `<div class="layout-3">${patientList(list, p.id, sk)}${center}${right}</div>`;
+}
+
+/* ── outbound reminders ── */
+function reminderRows(api_stage) { return (state.data.reminders || []).filter((r) => r.stage === api_stage && matches(r, ["name", "phone", "status", "outcome"])); }
+
+function viewOutbound(sk) {
+  const api_stage = API_STAGE[sk];
+  const rows = reminderRows(api_stage);
+  const canSchedule = sk !== "postop" && isDoctor();
+  let top = "";
+  if (sk === "opd") {
+    top = `<div class="stage-note"><b>Testing notice:</b> verify the server address before saving or importing; it may be production. Scheduled reminders may trigger real calls when outbound is enabled.</div>
+      <div class="ob-grid">
+        <div class="card ob-card"><div class="ob-kicker">01 · Import</div>
+          <div class="ob-head"><h2>Upload an Excel sheet</h2><span class="pill">Available</span></div>
+          <p class="ob-sub">Required columns: <b>name, phone, date, time, call date, call time, reminder message</b>. Optional: age, injury, language, consent. Dates and times are India time. Rows whose phone matches a confirmed patient are linked automatically.</p>
+          <div><button class="btn brand" data-act="import-open" ${isDoctor() ? "" : "disabled"}>Choose file &amp; import</button></div></div>
+        <div class="card ob-card"><div class="ob-kicker">02 · Manual entry</div>
+          <div class="ob-head"><h2>Schedule a reminder</h2><span class="pill muted">Local development</span></div>
+          <p class="ob-sub">Pick a confirmed patient, set the appointment, the doctor's approved message and the call time.</p>
+          <ul class="ob-check"><li>Patient name and phone</li><li>Doctor's approved message</li><li>Preferred call date and time</li></ul>
+          <div><button class="btn ghost" data-act="reminder-add" data-stage="opd" ${isDoctor() ? "" : "disabled"}>＋ Schedule reminder</button></div></div>
+      </div>`;
+  } else if (sk === "preop") {
+    top = `<div class="stage-note"><b>Pre-op reminders</b> are called only while the patient is still in pre-op. They must be linked to a patient who has a surgery plan. Questions and unclear answers become tasks on the Callbacks page.</div>`;
+  } else {
+    top = '<div class="stage-note">Post-op recovery calls are built in Stage 3. Nothing here is called automatically.</div>';
+  }
+  const table = rows.length ? `<div class="table-wrap"><table><thead><tr><th>Patient</th><th>${sk === "preop" ? "Surgery (IST)" : "Appointment (IST)"}</th><th>Call time (IST)</th><th>Status</th><th>Outcome</th><th>Attempts</th><th style="text-align:right">Actions</th></tr></thead>
+      <tbody>${rows.map((r) => {
+        const linked = !!r.patient_id, busy = r.status === "calling", finished = ["cancelled", "completed"].includes(r.status);
+        const callable = api_stage !== "post_op";
+        return `<tr><td class="cell-patient"><b>${esc(r.name || "Unknown")}</b><span>${esc(fmtPhone(r.phone))}</span>${linked ? "" : `<span>${badge("Not linked", "warn")} no automatic call until linked</span>`}</td>
+          <td>${esc(fmtDateTime(r.appointment_at))}</td><td>${r.scheduled_call_at ? esc(fmtDateTime(r.scheduled_call_at)) : "Not scheduled"}</td>
+          <td>${badge(label(r.status), r.status)}</td><td>${r.outcome ? badge(label(r.outcome), r.outcome) : "–"}</td><td>${esc(r.attempts ?? 0)}</td>
+          <td><div class="actions-cell">${callable ? `<button class="btn brand sm" data-act="callnow" data-id="${r.id}" ${busy ? "disabled" : ""}>📞 Call now</button>` : ""}
+            <button class="btn ghost sm" data-act="history" data-id="${r.id}">History</button>
+            <button class="btn ghost sm" data-act="appt-attempts" data-id="${r.id}">${state.attemptsOpen[r.id] ? "Hide attempts" : "Attempts"}</button>
+            ${callable && isDoctor() ? `<button class="btn ghost sm" data-act="reminder-edit" data-id="${r.id}" ${busy || r.status !== "pending" ? "disabled" : ""}>Edit</button>` : ""}
+            ${!linked && callable ? `<button class="btn ghost sm" data-act="link" data-id="${r.id}">Link patient</button>` : ""}
+            ${callable && !finished && !busy ? `<button class="btn ghost sm" data-act="cancel-appt" data-id="${r.id}">Cancel</button>` : ""}
+            ${(r.attempts ?? 0) === 0 && !busy && callable ? `<button class="btn ghost sm" data-act="delete-appt" data-id="${r.id}">Delete</button>` : ""}</div></td></tr>
+          ${state.attemptsOpen[r.id] ? `<tr class="attempts-row"><td colspan="7">${attemptsTable(r.id)}</td></tr>` : ""}`;
+      }).join("")}</tbody></table></div>` : '<div class="empty-state"><div class="big">🗓</div><h3>No reminders yet</h3><p>' + (canSchedule ? "Schedule a reminder for a confirmed patient." : "Nothing to show.") + "</p></div>";
+  return `${top}<div class="card ob-list"><div class="ob-list-head"><div><div class="ob-kicker">${sk === "opd" ? "03 · " : ""}Reminders</div><h2>${sk === "preop" ? "Preparation reminders" : sk === "postop" ? "Recovery reminders" : "Appointments"}</h2>
+      <p>Showing ${rows.length} record${rows.length === 1 ? "" : "s"} from the server.</p></div>
+      ${sk === "preop" && isDoctor() ? '<button class="btn brand" data-act="reminder-add" data-stage="pre_op">＋ Schedule reminder</button>' : `<span class="pill">${rows.length} shown</span>`}</div>
+    ${table}
+    <div class="ob-foot">Call now places a real call immediately, even outside the usual schedule. Cancel keeps the call history; Delete only works for a reminder that was never called. A reminder is marked Completed only after the patient's answer is saved. The Doctor panel switch is not separate access control.</div></div>`;
+}
+
+/* ── callbacks ── */
+function viewCallbacks() {
+  const all = state.data.callbacks || [];
+  const n = { pending: 0, approved: 0, declined: 0, all: all.length };
+  all.forEach((c) => { if (n[c.status] !== undefined) n[c.status]++; });
+  const chips = [["pending", "To call"], ["approved", "Done"], ["declined", "Dismissed"], ["all", "All"]]
+    .map(([f, t]) => `<button class="chip${state.cbFilter === f ? " active" : ""}" data-act="cb-filter" data-f="${f}">${t} <span style="opacity:.6">${n[f]}</span></button>`).join("");
+  const rows = all.filter((c) => (state.cbFilter === "all" || c.status === state.cbFilter) && matches(c, ["name", "phone", "issue", "reason", "preferred_slot"]));
+  const body = rows.length ? rows.map((cb) => {
+    const reminder = String(cb.issue || "").startsWith("Reminder call") || String(cb.issue || "").startsWith("Pre-op reminder");
+    const urgent = cb.urgency === "urgent" || cb.urgency === "emergency";
+    const acts = cb.status === "pending"
+      ? `<a class="btn call sm" href="tel:${esc(cb.phone)}">📞 Call</a><button class="btn approve sm" data-act="cb-done" data-id="${cb.id}">✓ Mark done</button><button class="btn ghost sm" data-act="cb-dismiss" data-id="${cb.id}">Dismiss</button>`
+      : `<button class="btn ghost sm" data-act="cb-reopen" data-id="${cb.id}">Reopen</button>`;
+    return `<div class="card cb-item${urgent ? " urgent" : ""}${cb.status !== "pending" ? " closed" : ""}"><div>
+      <div class="cb-top"><span class="t-name">${esc(cb.name || "Unknown caller")}</span>${badge({ pending: "To call", approved: "Done", declined: "Dismissed" }[cb.status] || label(cb.status), cb.status === "pending" ? "open" : cb.status)}
+        ${urgent ? badge(label(cb.urgency), cb.urgency) : ""}${reminder ? badge("Reminder call", "reschedule") : ""}${cb.reason === "stage_question" ? badge("Clinic question", "preop") : ""}</div>
+      <div class="cb-phone">${esc(fmtPhone(cb.phone))} · ${esc(fmtDateTime(cb.created_at))}</div><div class="cb-issue">${esc(cb.issue || "–")}</div>
+      ${cb.preferred_slot ? `<div class="mute" style="margin-top:6px"><b>Preferred time:</b> ${esc(cb.preferred_slot)}</div>` : ""}</div><div class="cb-actions">${acts}</div></div>`;
+  }).join("") : (state.cbFilter === "pending" ? emptyState("🌿", "Nothing to call", "No patient is waiting for a call back.") : emptyState("📭", "Nothing here", "No requests match this filter."));
+  return `<div class="chips">${chips}</div>${body}<p class="section-note" style="margin-top:14px">Mark a request Done after you have called the patient. Approving a new caller also marks that person's open requests as Done.</p>`;
+}
+
+/* ── doctor answers (clinic-wide) ── */
+const ANSWER_CATEGORIES = { injury_guidance: "Injury guidance", procedures: "Procedures & cost", faqs: "FAQs", do_not_answer: "Do not answer", fallback: "Fallback line" };
+async function loadAnswers() {
+  if (state.answers.loading) return;
+  state.answers.loading = true; state.answers.error = ""; render();
+  try {
+    const config = await api("/staff/config/doctor_answers");
+    if (!config.value || typeof config.value !== "object") throw new Error("The saved answers have an invalid format.");
+    state.answers.config = config;
+  } catch (err) { state.answers.error = err.message === "401" ? "Please sign in again." : err.message; }
+  finally { state.answers.loading = false; render(); }
+}
+function answerEntries() {
+  const data = state.answers.config.value, cat = state.answers.category;
+  return cat === "fallback" ? [data.fallback] : (Array.isArray(data[cat]) ? data[cat] : []);
+}
+function viewAnswers() {
+  const A = state.answers;
+  if (A.loading) return '<div class="card loading">Loading approved answers…</div>';
+  if (A.error || !A.config) return `<div class="card"><div class="empty-state"><h3>Could not load approved answers</h3><p>${esc(A.error || "Press Try again.")}</p><br><button class="btn brand sm" data-act="answers-retry">Try again</button></div></div>`;
+  const cat = A.category, entries = answerEntries();
+  const chips = Object.entries(ANSWER_CATEGORIES).map(([key, title]) => {
+    const v = A.config.value[key];
+    return `<button class="chip${cat === key ? " active" : ""}" data-act="answer-category" data-category="${key}">${esc(title)}${Array.isArray(v) ? ` <span style="opacity:.6">${v.length}</span>` : ""}</button>`;
+  }).join("");
+  const items = entries.map((item, i) => {
+    let title = "", text = "", tags = [];
+    if (cat === "injury_guidance") { title = item.topic; text = item.answer; tags = Array.isArray(item.keywords) ? item.keywords : []; }
+    else if (cat === "faqs") { title = item.q; text = item.a; }
+    else if (cat === "procedures") { title = item.name; text = [item.usual_cost, item.note].filter(Boolean).join("\n"); }
+    else { title = cat === "fallback" ? "When no answer is available" : "Restricted topic"; text = item; }
+    return `<div class="answer-item"><div style="display:flex;justify-content:space-between;gap:12px"><h3>${esc(title)}</h3><button class="btn ghost sm" data-act="answer-edit" data-i="${i}">Edit</button></div>
+      ${tags.length ? `<div class="answer-tags">${tags.map((t) => `<span class="answer-tag">${esc(t)}</span>`).join("")}</div>` : ""}<p style="white-space:pre-wrap">${esc(text || "–")}</p></div>`;
+  }).join("");
+  return `<div class="stage-note">Review medical content before saving. The agent should use approved information, but its replies are not guaranteed.</div>
+    <div class="chips">${chips} ${badge("Version " + A.config.version, "approved")}</div>
+    <div class="answer-grid"><div>${items || '<div class="answer-side">No answers in this section yet.</div>'}
+      ${cat !== "fallback" ? `<button class="btn ghost" data-act="answer-add">＋ Add ${esc(ANSWER_CATEGORIES[cat].toLowerCase())}</button>` : ""}</div>
+      <div>${A.edit ? answerForm() : '<div class="answer-side"><b style="color:var(--ink)">Clinic-wide answers</b><br>Used for new and unconfirmed callers. Patient-specific pre-op and post-op answers live inside each stage\'s patient page. Choose Edit or add a new entry.</div>'}</div></div>`;
+}
+function answerForm() {
+  const { category, index } = state.answers.edit;
+  const item = index === null ? (category === "do_not_answer" ? "" : {}) : answerEntries()[index];
+  const f = (id, text, value, ta = false, req = false) => `<label for="${id}">${text}</label>${ta
+    ? `<textarea id="${id}" class="field" ${req ? "required" : ""}>${esc(value || "")}</textarea>` : `<input id="${id}" class="field" value="${esc(value || "")}" ${req ? "required" : ""}>`}`;
+  let fields = "";
+  if (category === "injury_guidance") fields = f("answerTitle", "Topic", item.topic, false, true) + f("answerKeywords", "Keywords (separate with commas)", (item.keywords || []).join(", ")) + f("answerText", "Approved answer (write in English)", item.answer, true, true);
+  else if (category === "faqs") fields = f("answerTitle", "Question", item.q, false, true) + f("answerText", "Approved answer (write in English)", item.a, true, true);
+  else if (category === "procedures") fields = f("answerTitle", "Procedure", item.name, false, true) + f("answerCost", "Usual cost", item.usual_cost) + f("answerText", "Additional note", item.note, true);
+  else fields = f("answerText", category === "fallback" ? "Fallback response" : "Restricted topic", item, true, true);
+  return `<form class="card" id="answerForm" style="padding:18px"><h3 style="margin:0 0 6px">${index === null ? "Add" : "Edit"} ${esc(ANSWER_CATEGORIES[category].toLowerCase())}</h3>
+    <p class="mute" style="margin:0 0 12px">The agent may paraphrase this in the caller's language. Existing safety rules still apply.</p>${fields}
+    <label class="check"><input id="answerApproved" type="checkbox" required> I have reviewed this content.</label>
+    <div id="answerError" class="inline-error" role="alert"></div>
+    <div class="answer-actions"><button type="button" class="btn ghost sm" data-act="answer-cancel">Cancel</button><button class="btn brand sm" type="submit">Save answer</button></div></form>`;
+}
+function leaveAnswerEditor() {
+  if (state.answers.saving) return false;
+  if (state.answers.edit && !confirm("Discard this unsaved edit?")) return false;
+  state.answers.edit = null;
+  return true;
+}
+async function saveAnswer(form) {
+  const A = state.answers;
+  if (A.saving || !A.edit) return;
+  const { category, index } = A.edit;
+  const title = $("answerTitle")?.value.trim() || "", text = $("answerText")?.value.trim() || "";
+  if ((["injury_guidance", "faqs", "procedures"].includes(category) && !title) || (category !== "procedures" && !text)) {
+    $("answerError").textContent = "Please fill in the required fields."; return;
+  }
+  A.saving = true;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true; $("answerError").textContent = "";
+  try {
+    const latest = await api("/staff/config/doctor_answers");
+    if (latest.version !== A.config.version) throw new Error("Answers changed elsewhere. Copy your draft, cancel, and reload before saving.");
+    const data = JSON.parse(JSON.stringify(latest.value));
+    if (category === "fallback") data.fallback = text;
+    else {
+      if (!Array.isArray(data[category])) throw new Error("This section has an invalid format.");
+      const old = index === null ? {} : data[category][index];
+      if (index !== null && old === undefined) throw new Error("This entry no longer exists. Reload and try again.");
+      let entry;
+      if (category === "injury_guidance") entry = { ...old, topic: title, keywords: $("answerKeywords").value.split(",").map((k) => k.trim()).filter(Boolean), answer: text };
+      else if (category === "faqs") entry = { ...old, q: title, a: text };
+      else if (category === "procedures") entry = { ...old, name: title, usual_cost: $("answerCost").value.trim(), note: text };
+      else entry = text;
+      if (index === null) data[category].push(entry); else data[category][index] = entry;
+    }
+    A.config = await api("/staff/config/doctor_answers", { method: "PUT", body: JSON.stringify({ value: data, updated_by: actor() }) });
+    A.edit = null;
+    toast("Approved answer saved");
+  } catch (err) {
+    if ($("answerError")) $("answerError").textContent = err.message; else toast(err.message, true);
+  } finally {
+    A.saving = false;
+    if (button.isConnected) button.disabled = false;
+    render();
+  }
+}
+
+/* ───────────────────────── modals ───────────────────────── */
+const langOptions = (v) => [["", "Not set"], ["en", "English"], ["hi", "Hindi"], ["or", "Odia"]]
+  .map(([val, text]) => `<option value="${val}" ${val === (v || "") ? "selected" : ""}>${text}</option>`).join("");
+
+function modalHtml(m) {
+  const head = (title, sub) => `<h2>${esc(title)}</h2>${sub ? `<p class="modal-sub">${sub}</p>` : '<div style="height:10px"></div>'}`;
+  const foot = (ok) => `<div class="err" id="modalErr"></div><div class="modal-actions"><button type="button" class="btn ghost" data-act="modal-close">Cancel</button><button class="btn brand" type="submit" id="modalOk">${esc(ok)}</button></div>`;
+  let body = "", wide = false;
+
+  if (m.type === "approve") {
+    body = head("Approve " + (m.name || "this person"), "Check the details. A patient record is created from them. The date of birth is required: the bot uses it to verify this person on later calls.")
+      + `<label for="mName">Full name</label><input id="mName" class="field" name="name" maxlength="200" value="${esc(m.name)}" required>
+         <div class="row2"><div><label for="mDob">Date of birth</label><input id="mDob" class="field" type="date" name="dob" value="${esc(m.dob)}" required></div>
+         <div><label for="mLang">Preferred language</label><select id="mLang" class="field" name="lang">${langOptions(m.lang)}</select></div></div>` + foot("Approve person");
+  } else if (m.type === "patient-edit") {
+    const p = m.p;
+    body = head("Edit patient details", "A changed name or phone also updates this patient's pending reminders.")
+      + `<label for="mName">Full name</label><input id="mName" class="field" name="full_name" maxlength="200" value="${esc(p.full_name)}" required>
+         <div class="row2"><div><label for="mPhone">Phone</label><input id="mPhone" class="field" name="phone_number" maxlength="30" value="${esc(p.phone_number)}" required></div>
+         <div><label for="mDob">Date of birth</label><input id="mDob" class="field" type="date" name="dob" value="${esc(isoDate(p.date_of_birth))}"></div></div>
+         <label for="mLang">Preferred language</label><select id="mLang" class="field" name="lang">${langOptions(p.preferred_language)}</select>
+         <label for="mNotes">Notes (staff only)</label><textarea id="mNotes" class="field" name="notes" style="min-height:70px">${esc(p.notes || "")}</textarea>
+         <label class="check"><input type="checkbox" name="opted_out" ${p.call_opted_out ? "checked" : ""}> Patient opted out of automated calls</label>` + foot("Save details");
+  } else if (m.type === "instruction") {
+    body = head(m.id ? "Edit instruction" : "Add " + STAGE_LABEL[m.stage] + " instruction", m.status === "approved"
+        ? "This instruction is live. Saving creates a <b>new draft version</b>; the current one stays live until the doctor approves the new one."
+        : "Saved as <b>Draft</b>. The voice agent uses it only after the doctor approves it.")
+      + `<label for="mText">Instruction (the agent says this to the patient)</label><textarea id="mText" class="field" name="text" maxlength="4000" required>${esc(m.text)}</textarea>` + foot("Save as draft");
+  } else if (m.type === "question") {
+    body = head(m.id ? "Edit question & answer" : "Add " + STAGE_LABEL[m.stage] + " Q&A", m.status === "approved"
+        ? "This Q&A is live. Saving creates a <b>new draft version</b>; the current one stays live until approved."
+        : "Saved as <b>Draft</b>. Only write answers the doctor has approved.")
+      + `<label for="mQ">Question the patient may ask</label><input id="mQ" class="field" name="question" maxlength="2000" value="${esc(m.question)}" required>
+         <label for="mA">Approved answer</label><textarea id="mA" class="field" name="answer" maxlength="4000" required>${esc(m.answer)}</textarea>` + foot("Save as draft");
+  } else if (m.type === "plan") {
+    const pl = m.plan || {};
+    body = head(pl.id ? "Edit surgery plan" : "Add surgery plan", "Written by the doctor. The voice agent reads it only after the caller is verified. A patient can move to post-op only when the plan has a date.")
+      + `<label for="mProc">Procedure</label><input id="mProc" class="field" name="procedure_name" maxlength="200" value="${esc(pl.procedure_name || "")}" required>
+         <div class="row2"><div><label for="mPlanned">Planned date</label><input id="mPlanned" class="field" type="date" name="planned_date" value="${esc(isoDate(pl.planned_date))}"></div>
+         <div><label for="mActual">Actual surgery date (after surgery)</label><input id="mActual" class="field" type="date" name="actual_date" value="${esc(isoDate(pl.actual_date))}"></div></div>
+         <div class="row2"><div><label for="mSurgeon">Surgeon</label><input id="mSurgeon" class="field" name="surgeon" maxlength="200" value="${esc(pl.surgeon || "")}"></div>
+         <div><label for="mHospital">Hospital</label><input id="mHospital" class="field" name="hospital" maxlength="200" value="${esc(pl.hospital || "")}"></div></div>
+         <label for="mStatus">Status</label><select id="mStatus" class="field" name="status">${["planned", "postponed", "completed", "cancelled"].map((s) => `<option value="${s}" ${(pl.status || "planned") === s ? "selected" : ""}>${label(s)}</option>`).join("")}</select>
+         <label for="mPlanNotes">Notes</label><textarea id="mPlanNotes" class="field" name="notes" style="min-height:70px">${esc(pl.notes || "")}</textarea>` + foot("Save plan");
+  } else if (m.type === "move") {
+    const text = { pre_op: "The patient moves to <b>PRE-OP</b>. Their OPD history stays saved. Pre-op instructions and Q&A start empty and the agent uses only approved pre-op items.",
+      post_op: "The patient moves to <b>POST-OP</b>. This needs a surgery plan with a date. The pre-op history stays saved. This cannot be undone.",
+      opd: "The surgery is <b>cancelled</b> and the patient goes back to <b>OPD</b>. Pre-op history and calls stay saved, but pending pre-op reminders will no longer be called." }[m.to];
+    body = head(`Move ${m.name}`, text) + foot("Confirm move");
+  } else if (m.type === "reminder") {
+    const edit = m.id != null, stageLabel = STAGE_LABEL[m.stage];
+    const options = patientsIn(m.stage).map((p) => `<option value="${p.id}" ${String(p.id) === String(m.patient_id) ? "selected" : ""} ${p.call_opted_out ? "disabled" : ""}>${esc(p.full_name)} · ${esc(fmtPhone(p.phone_number))}${p.call_opted_out ? " (opted out)" : ""}</option>`).join("");
+    body = head((edit ? "Edit " : "Schedule ") + stageLabel + " reminder", m.stage === "pre_op"
+        ? "The patient must be in pre-op with a surgery plan. The agent asks if they received the preparation instructions and if they have questions."
+        : "Pick a confirmed patient, set the appointment, the doctor's approved message and the call time.")
+      + `<label for="mPatient">Confirmed patient</label><select id="mPatient" class="field" name="patient_id" required ${edit && m.patient_id ? "disabled" : ""}><option value="">Select a patient…</option>${options}</select>
+         <div class="row2"><div><label for="mAppt">${m.stage === "pre_op" ? "Surgery date and time (IST)" : "Appointment date and time (IST)"}</label><input id="mAppt" class="field" type="datetime-local" name="appointment_at" value="${esc(m.appointment_at)}" required></div>
+         <div><label for="mCall">Call date and time (IST)</label><input id="mCall" class="field" type="datetime-local" name="scheduled_call_at" value="${esc(m.scheduled_call_at)}" required></div></div>
+         <label for="mMsg">Doctor's approved message</label><textarea id="mMsg" class="field" name="reminder_message" maxlength="4000" required>${esc(m.reminder_message)}</textarea>
+         <label for="mLang">Language</label><select id="mLang" class="field" name="language">${langOptions(m.language)}</select>
+         <label class="check"><input type="checkbox" name="consent" required> Patient consented to reminder calls</label>` + foot(edit ? "Save changes" : "Save reminder");
+  } else if (m.type === "import") {
+    body = head("Import appointments from Excel", "Required columns: name, phone, date, time, call date, call time, reminder message. Dates and times are India time. Rows whose phone matches a confirmed patient are linked automatically; the others show “Not linked”.")
+      + `<label for="mFile">Excel file (.xlsx)</label><input id="mFile" class="field" type="file" name="file" accept=".xlsx" required>
+         ${m.result ? `<div class="stage-note" style="margin-bottom:10px"><b>Imported: ${esc(m.result.imported)}</b> · Linked to a patient: ${esc(m.result.linked)} · <b>Needs linking: ${esc(m.result.needs_linking)}</b> · Skipped: ${esc((m.result.skipped || []).length)}
+           ${(m.result.skipped || []).length ? `<ul style="margin:8px 0 0;padding-left:18px">${m.result.skipped.map((s) => `<li>Row ${esc(s.row)}: ${esc(s.reason)}</li>`).join("")}</ul>` : ""}</div>` : ""}` + foot("Import");
+  } else if (m.type === "link") {
+    const matchesPhone = patientsIn("opd").concat(patientsIn("pre_op"), patientsIn("post_op")).filter((p) => p.phone_number === m.phone);
+    body = head("Link to a confirmed patient", "A reminder can be linked only to the patient who has the same phone number.");
+    body += !matchesPhone.length
+      ? `<div class="stage-note">No confirmed patient has the number ${esc(fmtPhone(m.phone))}. Approve the caller first, or correct the phone number.</div><div class="modal-actions"><button type="button" class="btn ghost" data-act="modal-close">Close</button></div>`
+      : `<label for="mPatient">Patient</label><select id="mPatient" class="field" name="patient" required>${matchesPhone.map((p) => `<option value="${p.id}">${esc(p.full_name)} · ${esc(fmtPhone(p.phone_number))}</option>`).join("")}</select>` + foot("Link patient");
+  } else if (m.type === "history") {
+    wide = true;
+    const calls = m.calls;
+    body = head("Call history", "Answered calls with a voice stream. Missed attempts may not appear here.")
+      + (m.error ? `<p class="inline-error">${esc(m.error)}</p>` : !calls ? '<div class="loading">Loading conversations…</div>' : !calls.length ? '<p class="mute">No answered calls recorded yet.</p>'
+        : calls.map((c, i) => `<div class="section-card" style="margin-bottom:12px"><div class="section-head"><h3>Call ${i + 1} · ${esc(fmtDateTime(c.started_at))}</h3></div>
+            <p class="section-note" style="white-space:pre-wrap">${esc(c.summary || "Summary not available.")}</p>
+            <div class="bubbles" style="max-height:300px;border:1px solid var(--line);border-radius:12px">${(c.messages || []).map((x) => `<div class="bubble ${x.role === "caller" ? "patient" : "bot"}">${esc(x.text_en || x.text || "")}</div>`).join("") || '<p class="mute" style="padding:12px">No transcript.</p>'}</div></div>`).join(""))
+      + '<div class="modal-actions"><button type="button" class="btn ghost" data-act="modal-close">Close</button></div>';
+  }
+  return `<form class="modal-card${wide ? " wide" : ""}" id="modalForm" autocomplete="off">${body}</form>`;
+}
+
+function openModal(m) {
+  state.modal = m;
+  const o = $("modalOverlay");
+  o.innerHTML = modalHtml(m);
+  o.classList.add("show");
+  const first = o.querySelector("input:not([type=hidden]):not([type=file]), textarea, select");
+  if (first && !first.disabled) setTimeout(() => first.focus(), 30);
+}
+function closeModal() { state.modal = null; $("modalOverlay").classList.remove("show"); $("modalOverlay").innerHTML = ""; }
+$("modalOverlay").addEventListener("mousedown", (e) => { if (e.target === $("modalOverlay")) closeModal(); });
+
+function openApprove(id) {
+  const c = (state.data.callers || []).find((x) => x.id === id);
+  if (!c) return;
+  const cb = (state.data.callbacks || []).find((x) => x.phone === c.phone && x.date_of_birth);
+  openModal({ type: "approve", id, name: c.name || "", dob: isoDate(cb ? cb.date_of_birth : ""), lang: "" });
+}
+function openVersion(kind, pid, id) {
+  const prof = state.profiles[pid];
+  if (!prof) return;
+  const stage = prof.stage;
+  if (kind === "q") {
+    const it = id ? (prof.questions || []).find((x) => x.id === id) : null;
+    openModal({ type: "question", pid, id: id || null, stage, status: it ? it.status : "", question: it ? it.question : "", answer: it ? it.answer : "" });
+  } else {
+    const it = id ? (prof.instructions || []).find((x) => x.id === id) : null;
+    openModal({ type: "instruction", pid, id: id || null, stage, status: it ? it.status : "", text: it ? it.instruction_text : "" });
+  }
+}
+function openReminder(stage, pid, id) {
+  const base = { type: "reminder", stage, id: id || null, patient_id: pid ? String(pid) : "", appointment_at: "", scheduled_call_at: "", reminder_message: "", language: "" };
+  if (id) {
+    const r = (state.data.reminders || []).find((x) => Number(x.id) === id);
+    if (!r) return;
+    Object.assign(base, { patient_id: r.patient_id == null ? "" : String(r.patient_id), appointment_at: inputTimeIST(r.appointment_at), scheduled_call_at: inputTimeIST(r.scheduled_call_at),
+      reminder_message: r.reminder_message || "", language: r.language || "", name: r.name, phone: r.phone, age: r.age, injury: r.injury_details });
+  } else if (stage === "pre_op") {
+    base.reminder_message = "Follow the preparation checklist provided by the clinic";
+    const prof = pid ? state.profiles[pid] : null;
+    if (prof && prof.surgery_plan && prof.surgery_plan.planned_date) base.appointment_at = prof.surgery_plan.planned_date + "T08:00";
+  }
+  if (pid && patientById(pid)) base.language = patientById(pid).preferred_language || "";
+  openModal(base);
+}
+
+async function submitModal(form) {
+  const m = state.modal;
+  if (!m) return;
+  const f = Object.fromEntries(new FormData(form).entries());
+  const ok = $("modalOk");
+  if (ok) ok.disabled = true;
+  try {
+    if (m.type === "approve") {
+      const res = await api(`/staff/callers/${m.id}/status`, { method: "POST", body: JSON.stringify({ status: "approved", name: (f.name || "").trim() || null, date_of_birth: f.dob || null, preferred_language: f.lang || null, updated_by: actor() }) });
+      toast(res.patient_created ? "Approved · patient record created" + (res.appointments_linked ? " · " + res.appointments_linked + " reminder(s) linked" : "") : "Approved · " + (res.note || "existing patient linked"));
+      delete state.callerDetails[m.id];
+      closeModal(); await load(); return;
+    }
+    if (m.type === "patient-edit") {
+      const body = { full_name: f.full_name, phone_number: f.phone_number, preferred_language: f.lang || null, call_opted_out: f.opted_out === "on", notes: (f.notes || "").trim() || null, updated_by: actor() };
+      if (f.dob) body.date_of_birth = f.dob;
+      await api(`/staff/patients/${m.pid}`, { method: "PATCH", body: JSON.stringify(body) });
+      toast("Patient details saved"); closeModal(); await refreshProfile(m.pid); await load(); return;
+    }
+    if (m.type === "instruction") {
+      const body = JSON.stringify({ instruction_text: f.text, stage: m.id ? undefined : m.stage, user: actor() });
+      await api(m.id ? `/staff/instructions/${m.id}` : `/staff/patients/${m.pid}/instructions`, { method: m.id ? "PUT" : "POST", body });
+      toast("Saved as draft · waiting for the doctor's approval"); closeModal(); await refreshProfile(m.pid); return;
+    }
+    if (m.type === "question") {
+      const body = JSON.stringify({ question: f.question, answer: f.answer, stage: m.id ? undefined : m.stage, user: actor() });
+      await api(m.id ? `/staff/questions/${m.id}` : `/staff/patients/${m.pid}/questions`, { method: m.id ? "PUT" : "POST", body });
+      toast("Saved as draft · waiting for the doctor's approval"); closeModal(); await refreshProfile(m.pid); return;
+    }
+    if (m.type === "plan") {
+      const body = { procedure_name: f.procedure_name, planned_date: f.planned_date || null, actual_date: f.actual_date || null, surgeon: f.surgeon || null, hospital: f.hospital || null, status: f.status, notes: f.notes || null, updated_by: actor() };
+      await api(`/staff/patients/${m.pid}/surgery-plan`, { method: "PUT", body: JSON.stringify(body) });
+      toast("Surgery plan saved"); closeModal(); await refreshProfile(m.pid); return;
+    }
+    if (m.type === "move") {
+      const res = await api(`/staff/patients/${m.pid}/stage`, { method: "POST", body: JSON.stringify({ to_stage: m.to, updated_by: actor() }) });
+      toast(`${m.name} moved to ${STAGE_LABEL[res.to_stage]}`);
+      const targetKey = KEY_OF[res.to_stage];
+      closeModal();
+      delete state.profiles[m.pid];
+      state.selected[targetKey] = m.pid;
+      state.stage = targetKey; state.section = targetKey === "opd" ? "confirmed" : "patients";
+      await load(); return;
+    }
+    if (m.type === "reminder") {
+      const edit = m.id != null;
+      const pid = edit ? m.patient_id : f.patient_id;
+      const patient = patientById(Number(pid));
+      const body = { name: edit && m.name ? m.name : patient ? patient.full_name : "", phone: edit && m.phone ? m.phone : patient ? patient.phone_number : "",
+        appointment_at: inIST(f.appointment_at), scheduled_call_at: inIST(f.scheduled_call_at), reminder_message: f.reminder_message,
+        language: f.language || null, consent: f.consent === "on", patient_id: pid ? Number(pid) : null, updated_by: actor() };
+      if (edit) { body.age = m.age ?? null; body.injury_details = m.injury || null; } else body.stage = m.stage;
+      await api(edit ? `/appointments/${m.id}` : "/appointments", { method: edit ? "PUT" : "POST", body: JSON.stringify(body) });
+      toast(edit ? "Reminder updated" : "Reminder saved"); closeModal();
+      const keepPid = Number(pid); await load(); if (keepPid) await refreshProfile(keepPid); return;
+    }
+    if (m.type === "import") {
+      const data = new FormData();
+      data.append("file", form.querySelector("#mFile").files[0]);
+      m.result = await api("/appointments/import", { method: "POST", body: data });
+      toast("Import complete. Check imported and skipped rows.");
+      openModal(m); await load(); return;
+    }
+    if (m.type === "link") {
+      await api(`/appointments/${m.apptId}/link-patient`, { method: "POST", body: JSON.stringify({ patient_id: Number(f.patient), updated_by: actor() }) });
+      toast("Reminder linked to the patient"); closeModal(); await load(); return;
+    }
+  } catch (err) {
+    const box = $("modalErr");
+    if (box) box.textContent = err.message;
+    if (ok) ok.disabled = false;
+  }
+}
+
+/* ───────────────────────── actions ───────────────────────── */
+async function versionAction(kind, action, pid, id) {
+  const base = kind === "q" ? "questions" : "instructions";
+  try {
+    if (action === "approve") {
+      if (!confirm("Approve this for the voice agent?\n\nThe agent will use it for this patient exactly as written.")) return;
+      await api(`/staff/${base}/${id}/approve`, { method: "POST", body: JSON.stringify({ approved_by: actor() }) });
+      toast("Approved · live for the voice agent");
+    } else {
+      if (!confirm("Archive this item?\n\nThe agent stops using it. The history is kept.")) return;
+      await api(`/staff/${base}/${id}/archive`, { method: "POST" });
+      toast("Archived");
+    }
+    await refreshProfile(pid);
+  } catch (err) { toast(err.message, true); }
+}
+async function toggleAttempts(id) {
+  if (state.attemptsOpen[id]) { delete state.attemptsOpen[id]; render(); return; }
+  state.attemptsOpen[id] = true; render();
+  try { state.attemptsCache[id] = await api(`/appointments/${id}/attempts`); } catch (err) { state.attemptsCache[id] = { error: err.message }; }
+  render();
+}
+async function callNow(id, button) {
+  if (!confirm("Place the reminder call to this patient right now?")) return;
+  button.disabled = true;
+  try {
+    const res = await api(`/appointments/${id}/call-now`, { method: "POST" });
+    toast(res.call_placed ? "Calling the patient…" : "Call could not be placed", !res.call_placed);
+    setTimeout(load, 1500);
+  } catch (err) { toast(err.message, true); button.disabled = false; }
+}
+async function cancelAppt(id, button) {
+  if (!confirm("Cancel this reminder?\n\nIt stays in the list as Cancelled and its call history is kept. No further calls will be made.")) return;
+  button.disabled = true;
+  try { await api(`/appointments/${id}?updated_by=${encodeURIComponent(actor())}`, { method: "DELETE" }); toast("Reminder cancelled"); await load(); }
+  catch (err) { toast(err.message, true); button.disabled = false; }
+}
+async function deleteAppt(id, button) {
+  if (!confirm("Permanently delete this reminder?\n\nOnly reminders that were never called can be deleted. Otherwise use Cancel, which keeps the call history.")) return;
+  button.disabled = true;
+  try { await api(`/appointments/${id}?hard=true&updated_by=${encodeURIComponent(actor())}`, { method: "DELETE" }); toast("Reminder deleted"); await load(); }
+  catch (err) { toast(err.message, true); button.disabled = false; }
+}
+async function showHistory(id) {
+  openModal({ type: "history", calls: null });
+  try { const calls = await api(`/appointments/${id}/calls`); if (state.modal && state.modal.type === "history") openModal({ type: "history", calls }); }
+  catch (err) { if (state.modal && state.modal.type === "history") openModal({ type: "history", calls: [], error: err.message }); }
+}
+async function setCallback(id, status, button) {
+  if (status === "declined" && !confirm("Dismiss this request without calling the patient?")) return;
+  if (button) button.disabled = true;
+  try {
+    await api(`/staff/callbacks/${id}/status`, { method: "POST", body: JSON.stringify({ status }) });
+    const row = (state.data.callbacks || []).find((c) => c.id === id);
+    if (row) row.status = status;
+    toast(status === "approved" ? "Marked done" : status === "declined" ? "Dismissed" : "Reopened");
+    render(); load();
+  } catch (err) { toast(err.message, true); if (button) button.disabled = false; }
+}
+async function declinePerson(id, button) {
+  if (!confirm("Decline this person?\n\nTheir name, transcript and personal details are removed. The phone number and call counters stay.")) return;
+  button.disabled = true;
+  try { await api(`/staff/callers/${id}/status`, { method: "POST", body: JSON.stringify({ status: "declined" }) }); toast("Declined · personal data removed"); delete state.callerDetails[id]; await load(); }
+  catch (err) { toast(err.message, true); button.disabled = false; }
+}
+
+/* ───────────────────────── events ───────────────────────── */
+function go(stage, section) {
+  if (state.stage === "opd" && state.section === "answers" && !(stage === "opd" && section === "answers") && !leaveAnswerEditor()) return;
+  state.stage = stage; state.section = section;
+  render();
+  if (stage === "opd" && section === "answers" && !state.answers.config) loadAnswers();
+  if (!(stage === "clinic")) load();
+}
+
+document.addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-stage][data-section]");
+  if (nav && !e.target.closest("#modalOverlay")) {
+    if (nav.dataset.open) state.selected[nav.dataset.stage] = Number(nav.dataset.open);
+    return go(nav.dataset.stage, nav.dataset.section);
+  }
+  const pick = e.target.closest("[data-pick]");
+  if (pick) { state.selected[pick.dataset.pick] = Number(pick.dataset.id); render(); return; }
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act, id = Number(el.dataset.id), pid = Number(el.dataset.pid);
+
+  if (act === "modal-close") return closeModal();
+  if (act === "caller-filter") { state.callerFilter = el.dataset.f; render(); return; }
+  if (act === "pick-caller") { state.selectedCaller = id; render(); return; }
+  if (act === "caller-lang") { state.callerLang = el.dataset.lang; render(); return; }
+  if (act === "pick-call") { state.callIndex[pid] = Number(el.dataset.i); render(); return; }
+  if (act === "approve-person") return openApprove(id);
+  if (act === "decline-person") return declinePerson(id, el);
+  if (act === "patient-edit") { const p = state.profiles[pid]; return p ? openModal({ type: "patient-edit", pid, p }) : toast("The patient record is still loading.", true); }
+  if (act === "inst-add") return openVersion("inst", pid, null);
+  if (act === "inst-edit") return openVersion("inst", pid, id);
+  if (act === "inst-approve") return versionAction("inst", "approve", pid, id);
+  if (act === "inst-archive") return versionAction("inst", "archive", pid, id);
+  if (act === "q-add") return openVersion("q", pid, null);
+  if (act === "q-edit") return openVersion("q", pid, id);
+  if (act === "q-approve") return versionAction("q", "approve", pid, id);
+  if (act === "q-archive") return versionAction("q", "archive", pid, id);
+  if (act === "plan-edit") { const p = state.profiles[pid]; return p ? openModal({ type: "plan", pid, plan: p.surgery_plan }) : null; }
+  if (act === "move") { const p = state.profiles[pid]; return p ? openModal({ type: "move", pid, to: el.dataset.to, name: p.full_name }) : null; }
+  if (act === "reminder-add") return openReminder(el.dataset.stage, pid || null, null);
+  if (act === "reminder-edit") { const r = (state.data.reminders || []).find((x) => Number(x.id) === id); return r ? openReminder(r.stage, r.patient_id, id) : null; }
+  if (act === "import-open") return openModal({ type: "import" });
+  if (act === "link") { const r = (state.data.reminders || []).find((x) => Number(x.id) === id); return r ? openModal({ type: "link", apptId: id, phone: r.phone }) : null; }
+  if (act === "appt-attempts") return toggleAttempts(id);
+  if (act === "callnow") return callNow(id, el);
+  if (act === "cancel-appt") return cancelAppt(id, el);
+  if (act === "delete-appt") return deleteAppt(id, el);
+  if (act === "history") return showHistory(id);
+  if (act === "cb-filter") { state.cbFilter = el.dataset.f; render(); return; }
+  if (act === "cb-done") return setCallback(id, "approved", el);
+  if (act === "cb-dismiss") return setCallback(id, "declined", el);
+  if (act === "cb-reopen") return setCallback(id, "pending", el);
+  if (act === "answers-retry") return loadAnswers();
+  if (act === "answer-category") { if (!leaveAnswerEditor()) return; state.answers.category = el.dataset.category; render(); return; }
+  if (act === "answer-add" || act === "answer-edit") {
+    if (!leaveAnswerEditor()) return;
+    state.answers.edit = { category: state.answers.category, index: act === "answer-add" ? null : Number(el.dataset.i) };
+    $("content").innerHTML = viewAnswers(); return;
+  }
+  if (act === "answer-cancel") { if (leaveAnswerEditor()) render(); return; }
+});
+
+document.addEventListener("submit", (e) => {
+  if (e.target.id === "modalForm") { e.preventDefault(); submitModal(e.target); }
+  else if (e.target.id === "answerForm") { e.preventDefault(); saveAnswer(e.target); }
+});
+
+$("panelSwitch").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-panel]");
+  if (!btn || btn.dataset.panel === state.panel) return;
+  state.panel = btn.dataset.panel;
+  render();
+});
+$("search").addEventListener("input", (e) => { state.search = e.target.value; render(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.modal) closeModal(); });
+window.addEventListener("beforeunload", (e) => { if (state.answers.edit) { e.preventDefault(); e.returnValue = ""; } });
+
+/* ───────────────────────── boot ───────────────────────── */
+render();
+if (state.key) start(); else showLogin("");
+</script>
+</body>
+</html>

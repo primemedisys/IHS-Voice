@@ -15,10 +15,46 @@ from sqlalchemy import select
 from app.agent.booking.flow import Slot
 from app.database import get_session
 from app.models.callback import Callback
+from app.models.inbound_inquiry import InboundInquiry
 from app.services.inbound.inquiries import upsert_inquiry
 from app.voice.call_wrapup import ensure_pending_callback
 
 logger = logging.getLogger(__name__)
+
+
+def save_preferred_callback(call_id: str, phone: str, slot: Slot, text: str) -> bool:
+    """Keep a requested staff callback separate from a preferred appointment slot.
+
+    This creates a staff task; it does not schedule an automated outbound call.
+    """
+    if not call_id:
+        return False
+    try:
+        with get_session() as db:
+            inquiry = db.scalar(select(InboundInquiry).where(
+                InboundInquiry.call_id == call_id
+            ).with_for_update())
+            if not inquiry or not (inquiry.phone or phone):
+                return False
+            callback = db.scalar(select(Callback).where(
+                Callback.call_id == call_id,
+                Callback.reason == "callback_request",
+                Callback.status == "pending",
+            ).order_by(Callback.id.desc()).limit(1))
+            if callback is None:
+                callback = Callback(
+                    call_id=call_id, caller_id=inquiry.caller_id,
+                    phone=inquiry.phone or phone, name=inquiry.name,
+                    age=inquiry.age, age_recorded_on=inquiry.age_recorded_on,
+                    issue="Patient requested a staff callback.",
+                    urgency="routine", status="pending", reason="callback_request",
+                )
+                db.add(callback)
+            callback.preferred_slot = text
+        return True
+    except Exception:
+        logger.exception("Could not save preferred staff callback")
+        return False
 
 
 def save_preferred_slot(call_id: str, phone: str, slot: Slot, text: str) -> bool:

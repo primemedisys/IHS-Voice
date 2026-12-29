@@ -11,7 +11,7 @@ in place, never duplicated.
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -26,10 +26,14 @@ class InboundInquiry(Base):
     call_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     phone: Mapped[str] = mapped_column(String(20), index=True)          # caller number, E.164
     patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id"), nullable=True)
+    caller_id: Mapped[int | None] = mapped_column(ForeignKey("callers.id"), nullable=True, index=True)   # the person
 
     patient_type: Mapped[str | None] = mapped_column(String(20), nullable=True)     # existing / new
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(200), nullable=True)
     date_of_birth: Mapped[str | None] = mapped_column(String(20), nullable=True)    # YYYY-MM-DD as confirmed
+    age: Mapped[int | None] = mapped_column(Integer, nullable=True)                 # age stated by a new caller
+    age_recorded_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     identity_status: Mapped[str | None] = mapped_column(String(20), nullable=True)  # pending/verified/failed/refused/na
 
     # ── what is wrong ─────────────────────────────────────────────
@@ -49,7 +53,7 @@ class InboundInquiry(Base):
     preferred_slot_text: Mapped[str | None] = mapped_column(Text, nullable=True)   # the caller's own words
 
     # ── how it ended ──────────────────────────────────────────────
-    transfer_status: Mapped[str] = mapped_column(String(20), default="none")   # none/requested/done/failed
+    transfer_status: Mapped[str] = mapped_column(String(20), default="none")   # none/requested/unknown/connected/failed/not_started
     outcome: Mapped[str] = mapped_column(String(20), default="open")           # open/completed/transferred/abandoned
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 

@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.agent.intake.prompts import build_system_prompt  # noqa: E402
 from app.agent.shared import loader  # noqa: E402
+from app.services.shared import bot_config  # noqa: E402
 
 
 def test_file_valid():
@@ -31,11 +32,8 @@ def test_prompt_contains_doctor_answers():
 
 def test_broken_file_fails_at_startup():
     for bad in ({"fallback": "x", "faqs": [{"q": "only a question"}]}, {"faqs": []}):
-        try:
-            loader._check_doctor_answers(bad)
-        except RuntimeError:
-            continue
-        raise AssertionError("a broken doctor_answers.json was accepted")
+        if not bot_config._check_doctor_answers(bad):
+            raise AssertionError("a broken doctor_answers.json was accepted")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ Fixed lines come from pick_reply(), which rotates between approved variants.
 """
 
 import logging
+import time
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, trim_messages # type: ignore
 from langchain_core.runnables import RunnableConfig # type: ignore
@@ -18,6 +19,7 @@ from app.agent.llm import get_llm
 from app.agent.shared.loader import pick_reply
 from app.agent.intake.prompts import build_system_prompt
 from app.agent.shared.rules import classify
+from app.agent.shared.safe_response import contains_internal_output
 from app.agent.state import CallState
 from app.agent.intake.tools import TOOLS
 from app.database import get_session
@@ -37,7 +39,7 @@ RANK = { "routine": 0, "urgent": 1, "emergency": 2 }
 
 def _last_user_text(state: CallState) -> str:
     """Return the caller's latest message text."""
-    for m in reversed(state["messages"]):
+    for m in reversed(state.get("messages") or []):
         if isinstance(m, HumanMessage):
             return m.content
     return ""
@@ -109,7 +111,23 @@ def assistant(state: CallState, config: RunnableConfig):
         llm = get_llm().bind_tools(TOOLS)
         # Keep the last 30 messages so long calls stay fast and cheap
         recent = trim_messages(state["messages"], strategy="last", token_counter=len, max_tokens=30, start_on="human")
-        response = llm.invoke([SystemMessage(build_system_prompt(state))] + recent)
+        started = time.perf_counter()
+        prompt = build_system_prompt(state)
+        prompt_finished = time.perf_counter()
+        response = llm.invoke([SystemMessage(prompt)] + recent)
+        finished = time.perf_counter()
+        logger.info("⏱️ [Intake] prompt %.2fs | OpenAI client %.2fs",
+                    prompt_finished - started, finished - prompt_finished)
+        logger.info("⏱️ [Intake] LLM %.2fs | tool calls %s",
+                    finished - started, len(getattr(response, "tool_calls", None) or []))
+        if contains_internal_output(response.content):
+            logger.warning("[Intake] Blocked internal-format content from a model response")
+            if getattr(response, "tool_calls", None):
+                # Keep actual structured tool calls; only discard their unsafe
+                # accompanying text. Never execute a tool described only in text.
+                response = response.model_copy(update={"content": ""})
+            else:
+                response = AIMessage(pick_reply("error"))
         return {"messages": [response], "intake_turns": state.get("intake_turns", 0) + 1}
     except Exception:
         logger.exception("❌ [Node:assistant] LLM call failed")
